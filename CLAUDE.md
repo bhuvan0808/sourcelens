@@ -58,6 +58,10 @@ A change that breaks one of these is wrong, whatever the task says. Stop and ask
 13. Publishing a version and starting a deletion are each one transaction (SQL functions in the migrations).
 14. Deletion purges files, pages, passages, embeddings, the brief and every saved answer that cited the document, then writes a receipt.
 
+**Database**
+
+- `supabase/migrations/20261209000000_init.sql` is applied to the hosted project (10 Dec 2026). Never edit it. Every schema change, including the data model deltas in `docs/DECISIONS.md`, goes in a new migration file with a later timestamp. Apply it locally with `npx supabase migration up` or `npx supabase db reset`.
+
 **Privacy**
 
 15. No document text, question, answer, token or signed URL in logs, errors, analytics or traces. Log IDs, counts, timings and verdicts (`apps/api/src/lib/log.ts`).
