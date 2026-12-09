@@ -1,0 +1,38 @@
+# Dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+build/
+.turbo/
+.vercel/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+eval/results/*.local.*
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+
+# Private planning material (kept locally, not part of the submission)
+Takehome-doc/
+research_notes/
+reports/
+tools/
+HANDOFF.md
+virallens_colorpalette/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+*.log
