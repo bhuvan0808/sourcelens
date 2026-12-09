@@ -19,3 +19,9 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 - **What was wrong.** The AI ran `shadcn init -p base-sera`, assuming the preset name combined the base library and the style.
 - **How it was caught.** The CLI rejected it: "Invalid preset: base-sera. Available presets: nova, vega, maia, lyra, mira, luma, sera, rhea".
 - **Fix.** `shadcn init -b base -p sera`; the generated `components.json` records the style as `base-sera`.
+
+## 2026-12-10 · A "scaffold" commit that contained half-written agent files
+
+- **What was wrong.** The AI made the first commit (`3269d32`, "Add SourceLens scaffold…") at 00:44 while three build agents were still writing files: the web foundation (running since 00:18), and the API's account and document routes (running since 00:28). `git add` picked those files up mid-edit, so the commit holds code that no one had reviewed or tested, under a message that describes only a scaffold. Seven of its API files changed again before those agents finished.
+- **How it was caught.** Before the next commit, the AI listed the first commit's files with `git show --stat` and compared the commit time with the agents' run times.
+- **Fix.** Commits now wait until the workflow that owns the files has finished and the AI has re-run the checks itself. The half-written files are completed in the commits after `3269d32`; history is not rewritten, because the branch is already public.
