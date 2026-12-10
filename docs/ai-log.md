@@ -31,3 +31,9 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 - **What was wrong.** The agent that wrote `docs/DECISIONS.md` listed guide sections 2, 11.1, 11.3 and 18.3 as "unchanged", although the record's own decisions change them. Coding agents use that list to decide which text binds them, so they would have built against rules the record had replaced.
 - **How it was caught.** One of three independent review agents, each checking the record from a different angle, flagged it (issue 38 of 55 in the record's Verification log).
 - **Fix.** The supersession lists were corrected, and section 2.6 ("Where data goes and what deletion cannot reach") was added to state the replacement rules in one place.
+
+## 2026-12-10 · A day-1 check script crashed on exit on Windows
+
+- **What was wrong.** The AI added a `--key-only` mode to `scripts/day1-openrouter.ts` that ended with `process.exit(0)` straight after a `fetch` to OpenRouter. On Windows (Node 24.16.0) the process printed its result, then aborted with a libuv assertion (`!(handle->flags & UV_HANDLE_CLOSING)`, `src\win\async.c` line 94) and exit code 127. The script's two early exits after `GET /api/v1/key` used the same pattern.
+- **How it was caught.** The AI ran the mode and saw the assertion and the non-zero exit code.
+- **Fix.** The script's work moved into functions that set `process.exitCode` and return; nothing calls `process.exit()` after a network call. The re-run exited with 0.
