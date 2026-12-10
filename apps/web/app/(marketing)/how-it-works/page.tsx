@@ -13,7 +13,7 @@ import { formatCount } from "@/lib/format";
 export const metadata: Metadata = {
   title: "How it works",
   description:
-    "How SourceLens reads your PDFs, finds passages and checks every sentence before showing it.",
+    "How SourceLens reads your files, web pages and videos, finds passages and checks every sentence before showing it.",
 };
 
 const LINK = "text-link underline decoration-1 underline-offset-3 hover:decoration-2";
@@ -37,6 +37,58 @@ const CHECKS: readonly RuledItem[] = [
   {
     lead: "A lifecycle recheck, layer 3.",
     body: "Catches change. A document can be replaced or deleted while an answer is being written; the recheck makes sure nothing is shown from a version that is no longer current.",
+  },
+];
+
+/**
+ * How each source becomes a document (lib/import/files.ts and use-import-source.ts in the browser;
+ * apps/api/src/imports/url.ts, safe-fetch.ts and youtube.ts on the server). Every one ends as a
+ * PDF that is indexed like an upload.
+ */
+const SOURCES: readonly RuledItem[] = [
+  {
+    lead: "PDF files.",
+    body: "Uploaded as they are, straight to private storage.",
+  },
+  {
+    lead: "Word, PowerPoint, text, Markdown, CSV and HTML files.",
+    body: "Converted in your browser into headings, paragraphs, lists and tables. Only that text is sent, never the original file, and our server lays it out as a PDF.",
+  },
+  {
+    lead: "Web pages.",
+    body: "Our server fetches the page from its site, public addresses only, keeps its main text and lays it out as a PDF. A link to a PDF is kept as that PDF.",
+  },
+  {
+    lead: "YouTube videos.",
+    body: "Only with your permission for Google Gemini’s free tier, and only where Google offers it: Gemini receives the video’s public link and writes a transcript with timestamps, which is laid out as a PDF.",
+  },
+  {
+    lead: "Pasted text.",
+    body: "Split into paragraphs and laid out as a PDF.",
+  },
+];
+
+/** The five tools (apps/api/src/tools: run.ts, passages.ts and check.ts). */
+const TOOLS: readonly RuledItem[] = [
+  {
+    lead: "Summary.",
+    body: "The whole document in short sections, read from passages spread across all of it.",
+  },
+  {
+    lead: "Flashcards.",
+    body: "Question and answer cards from one document, to study here or download for Anki or Quizlet.",
+  },
+  {
+    lead: "Slides.",
+    body: "A short deck from one document, to present here or download as PowerPoint.",
+  },
+  {
+    lead: "AI Writer.",
+    body: "Writes what you ask for, such as an email or an outline, from passages it searches for in your documents.",
+  },
+  {
+    lead: "Research.",
+    body: "A short report in sections on a topic, searched across your documents.",
   },
 ];
 
@@ -133,7 +185,6 @@ export default function HowItWorksPage() {
       />
 
       <section aria-labelledby="answer" className="mt-10">
-        {/* The header's rule already sits directly above this first section. */}
         <SectionTitle id="answer">From question to answer</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
           A question passes through ten steps. Code runs seven of them. A model runs the other
@@ -174,12 +225,34 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      <section aria-labelledby="ingestion" className="mt-16">
-        <SectionTitle id="ingestion">From PDF to passages</SectionTitle>
+      <section aria-labelledby="tools" className="mt-16">
+        <SectionTitle id="tools">Tools, checked like answers</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
-          Uploading a PDF starts a job that runs in short steps and picks up from its last
-          checkpoint if it is interrupted. When you replace a document, the current version keeps
-          answering until the new one is ready.
+          Five tools turn your documents into something you can use. Each one goes through the same
+          checks as an answer: every sentence must cite the passage it rests on, pass the code
+          checks and the independent judge, and anything that fails is removed before you see the
+          result. Headings and card fronts must be short plain text, and any number in them must
+          appear in the passages their item cites.
+        </p>
+        <RuledList items={TOOLS} className="mt-6 lg:grid-cols-3" />
+        <p className="mt-6 max-w-measure type-reading text-muted-foreground">
+          Summary, flashcards and slides read one whole document. AI Writer and Research search like
+          a question does, in one round, in the documents you choose. A result stays in your browser
+          tab; it is not saved on the server.
+        </p>
+      </section>
+
+      <section aria-labelledby="ingestion" className="mt-16">
+        <SectionTitle id="ingestion">From any source to passages</SectionTitle>
+        <p className="mt-6 max-w-measure type-reading text-foreground">
+          Files, web pages, videos and pasted text all become a PDF first, so every source is read,
+          indexed and cited the same way, with page numbers you can open:
+        </p>
+        <RuledList items={SOURCES} className="mt-6 lg:grid-cols-3" />
+        <p className="mt-8 max-w-measure type-reading text-foreground">
+          Indexing starts a job that runs in short steps and picks up from its last checkpoint if it
+          is interrupted. When you replace a document, the current version keeps answering until the
+          new one is ready.
         </p>
         <div className="mt-8 grid gap-10 lg:grid-cols-12 lg:gap-12">
           <StepList steps={INGEST_LIST} className="lg:col-span-7" />

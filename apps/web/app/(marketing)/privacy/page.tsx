@@ -50,6 +50,10 @@ const IN_SHORT: readonly RuledItem[] = [
     body: "Free AI providers, which may keep or review text, are used only if you switch them on, or for the public sample documents.",
   },
   {
+    lead: "Web pages and videos you add.",
+    body: "A web page is fetched by our server from its site, so the site sees a request from SourceLens, not from you. A YouTube link goes to Google Gemini’s free tier, which writes the transcript, and only after you allow Gemini. Word, PowerPoint and other files are converted in your browser, so only their text is sent.",
+  },
+  {
     lead: "Every answer names its models.",
     body: "Each answer records which provider and model wrote it, and which checked it.",
   },

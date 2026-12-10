@@ -111,8 +111,8 @@ export function NoDocuments() {
           </Button>
         }
       >
-        Add a PDF in your library, then read it here and ask questions about it. Every sentence of
-        an answer points to the lines it came from.
+        Add a file, a web page or a video in your library, then read it here and ask questions about
+        it. Every sentence of an answer points to the lines it came from.
       </EmptyState>
     </div>
   );
