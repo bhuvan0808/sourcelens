@@ -318,4 +318,82 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 
 - **What was wrong.** While integrating the `ui-v2` work, the AI moved three web modules (`lib/api/imports.ts`, `folders.ts`, `tools.ts`) onto the shared `API_ROUTES` table with a small Python script. Python's text mode on Windows writes `\r\n`, so all three files were rewritten with CRLF line endings.
 - **How it was caught.** `biome check .` reported a formatting error on every line of the three files.
-- **Fix.** `biome check --write` on those files restored LF; later scripted edits pass `newline="\n"`. Not committed yet (the integration run made no commits).
+- **Fix.** `biome check --write` on those files restored LF; later scripted edits pass `newline="\n"`. The files were committed with LF endings in `ceb2963`, `665997c` and `5e8673e`.
+
+## 2026-12-10 · A tool draft was thrown away for one over-cited sentence
+
+- **What was wrong.** The document tools' parse allowed at most three citations per sentence, the same limit Layer 1 enforces, so a draft in which one sentence cited four units failed as a whole. With real providers, `openai/gpt-6-luna` did this on 2 of 15 summary sentences: the draft was rejected, the fallback writer ran, and the run took 35.8 seconds.
+- **How it was caught.** A run of the five tools with real providers on the local stack, with a diagnostic script that recorded each attempt's outcome.
+- **Fix.** The parse accepts up to 12 citations; Layer 1 still drops any sentence that cites more than three units, so only that sentence goes. A test covers both (`f92c13e`).
+
+## 2026-12-10 · Output caps sized for answers were too small for the tools
+
+- **What was wrong.** When the tools were added, the model slots kept output caps sized for answers of at most ten sentences, although a tool drafts 16 to 18 sentences with quotes and sends them to the judge in one batch. The default judge was cut off at 2,000 tokens on a 15-sentence summary batch (billed, and the fallback judge ran); later batches needed 2,038 and 2,704. The OpenRouter free writer was cut off at 2,500 on a summary draft, and the Groq judge used all of its 1,200. The mocked runs could not show this.
+- **How it was caught.** The same real-provider run, from the token counts and outcomes in the usage rows.
+- **Fix.** Default judge 3,000 (the brief judge stays at 2,000), OpenRouter free writer 4,000, both Groq judges 2,000 (`7d54b95`); the decision record's cap table is updated (`b88845e`).
+
+## 2026-12-10 · Two test inputs the QA agent got wrong
+
+- **What was wrong.** To test the YouTube import, the agent typed a video ID from memory (`V74AxCyOTvg`) for a talk it named; no such video exists. To test Word imports, it built a .docx with PowerShell's `Compress-Archive`, which writes backslashes into zip entry names, so the file was not a valid Word document.
+- **How it was caught.** The import's oEmbed check refused the video ID with a 400, and the app refused the file with "This Word file could not be read".
+- **Fix.** Video IDs are checked with oEmbed before use, and the test .docx was rebuilt with jszip, after which the upload worked. No app change.
+
+## 2026-12-10 · Three slips in the tool panel's focus handling
+
+- **What was wrong.** Moving the tool options into a popover once a result is shown removed the Stop button's container, so keyboard focus fell to the page when a run ended. The listener added to fix that called `document.addEventListener`, but `ToolPanel` has a `document` prop (the open document) that hides the global, so the panel crashed. The new one-row tool tabs scrolled inside a box with no padding, which clipped the 2 px focus ring.
+- **How it was caught.** Sampling the focused element in Playwright after Generate and Regenerate; the same script finding the Generate button missing, and the type checker (TS2339); a screenshot from the keyboard pass.
+- **Fix.** Focus moves to the result's first action or the tool heading, the listener uses `window.document`, and the tab list has 4 px of padding (`dece641`).
+
+## 2026-12-10 · A scratch script copied outside the agent's own paths
+
+- **What was wrong.** While fixing a module-resolution error in a test script, the UI agent copied the script into `.ops/`, a folder it did not own and that other agents and the lead use.
+- **How it was caught.** The agent noticed at once and reported it.
+- **Fix.** Deleted in its next command; scratch scripts stay in the session's scratch folder.
+
+## 2026-12-10 · README drafts stated three things the code does not do
+
+- **What was wrong.** The README agent's draft said the evaluated answer path was unchanged by the redesign, listed `packages/shared` among the unit-tested folders, and said the import routes answer 404 for an ID the caller does not own. The answer path was refactored in `d2140c3`, `packages/shared` has no test files, and the import routes take no ID.
+- **How it was caught.** The agent's own checks before handing over: `git diff --stat 66275af HEAD` on the answer, evidence and model folders, a listing of `packages/shared/src/*.test.ts`, and a read of the import integration tests.
+- **Fix.** All three sentences were corrected before the README was committed (`627befa`).
+
+## 2026-12-10 · The README capture script miscounted allowances and cut off the receipt
+
+- **What was wrong.** The screenshot script's header said one question and two tool runs use four of a guest's question allowances; they use three, exactly a guest's paid allowance. As handed over, it would also have written 2880 × 1800 images, and its 900 px receipt shot cut off the list of companies that received excerpts, which the README's caption promises.
+- **How it was caught.** The README agent re-read the comment against `PLAN_LIMITS`; the final agent looked at the first run's receipt image.
+- **Fix.** The comment is corrected, with a warning about retried steps; the script takes 1x images and a taller window for the receipt. The committed images are from the second run (`627befa`).
+
+## 2026-12-10 · A QA script reported a citation highlighted on the wrong page
+
+- **What was wrong.** The real-provider QA agent reported that an answer's inline citation highlighted page 1 instead of page 2. Its script had clicked the first match for `[aria-label^="Source 1:"]`, which was the Document Brief's citation, not the answer's.
+- **How it was caught.** The final agent read the screenshot: it showed "Back to brief", which appears only after a jump from the brief.
+- **Fix.** No app change. Citation clicks in the scripts are scoped to the conversation, and the answer's citation opened page 2 with clause 5.2 highlighted in both capture runs.
+
+## 2026-12-10 · Tool results said every removed statement lacked support
+
+- **What was wrong.** A tool result said statements were removed "because the cited text did not support them", twice: in a notice and in the footer. The removed count also includes statements cut by the per-tool length caps and by the quote and number checks.
+- **How it was caught.** The real-provider QA agent compared the count with the run's steps.
+- **Fix.** The footer says "N statements removed by the checks." and the notice is not repeated for tools; answers keep their wording (`dece641`).
+
+## 2026-12-10 · "3.6 s" broke across two lines under an answer
+
+- **What was wrong.** The record line under an answer joined the number and its unit with an ordinary space, so a wrapped line left the "s" on its own.
+- **How it was caught.** Looking at the first answer screenshot for the README.
+- **Fix.** A no-break space, written as an escape, with four tests (`62523e7`).
+
+## 2026-12-10 · End-to-end script steps that ran before the page was ready
+
+- **What was wrong.** The final agent's end-to-end script set the library's file input before the page had hydrated, so the .docx was silently ignored. At 390 px it checked once, too early, for the mobile "Chat and tools" switch, then timed out on the Flashcards tab.
+- **How it was caught.** Each width failed one of eight checks, and the failure screenshots showed why.
+- **Fix.** The script uses the file chooser after load and waits for the switch; both widths then passed 8 of 8. No app change.
+
+## 2026-12-10 · The decision record kept the old consent text and caps
+
+- **What was wrong.** After the code changed the Gemini consent text and version and three output caps, `docs/DECISIONS.md` still quoted the old ones.
+- **How it was caught.** The QA agent's hand-off note listed the sections.
+- **Fix.** Sections 2.6, 3.2, 3.7 and the 9.3 limits row are updated (`b88845e`).
+
+## 2026-12-10 · Every test file failed because of a lowercase drive letter
+
+- **What was wrong.** The AI ran `npm run check` after changing into the repository as `/c/Users/...`, which gave Node the working directory `c:\Users\...`. All 73 test files then failed at their first `describe` with "Cannot read properties of undefined (reading 'config')".
+- **How it was caught.** Every file failed at once, while the previous agent had run the same tree green; `process.cwd()` showed the lowercase drive letter.
+- **Fix.** Checks run from `C:/Users/...`, where all 1,128 tests passed. No code change. Why Vitest fails with the lowercase spelling was not investigated.

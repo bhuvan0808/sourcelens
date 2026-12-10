@@ -74,7 +74,7 @@ A change that breaks one of these is wrong, whatever the task says. Stop and ask
 
 **Database**
 
-- All four files in `supabase/migrations/` (init, v31_deltas, requeue_guest_expiry, storage_upload_guard) are applied to the hosted project (10 Dec 2026). Never edit an applied migration. Every schema change goes in a new migration file with a later timestamp. Apply it locally with `npx supabase migration up` or `npx supabase db reset`.
+- All five files in `supabase/migrations/` (init, v31_deltas, requeue_guest_expiry, storage_upload_guard, sources_and_folders) are applied to the hosted project (10 Dec 2026). Never edit an applied migration. Every schema change goes in a new migration file with a later timestamp. Apply it locally with `npx supabase migration up` or `npx supabase db reset`.
 
 **Privacy**
 
