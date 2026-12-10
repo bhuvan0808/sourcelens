@@ -58,8 +58,11 @@ export const EMBEDDING_MODEL_ID = "workers-ai:@cf/baai/bge-small-en-v1.5:cls";
 export const CONSENT_VERSION_GROQ_30D = "2026-12-10.groq-30d";
 /** Base consent version once Groq zero data retention is confirmed (GROQ_ZDR_CONFIRMED=true). */
 export const CONSENT_VERSION_GROQ_ZDR = "2026-12-10.groq-zdr";
-/** Version of the separate Gemini free-tier consent. */
-export const GEMINI_CONSENT_VERSION = "2026-12-10";
+/**
+ * Version of the separate Gemini free-tier consent. Bumped when its text changes, so everyone who
+ * allowed an earlier text is asked again ("2026-12-10" did not mention YouTube links).
+ */
+export const GEMINI_CONSENT_VERSION = "2026-12-10.youtube";
 
 /** The base consent version the server renders, given whether Groq zero data retention is confirmed. */
 export function currentConsentVersion(groqZdrConfirmed: boolean): string {
@@ -84,7 +87,7 @@ export const CONSENT_TEXT = {
 
 export const GEMINI_CONSENT_TEXT = {
   title: "Also allow Google Gemini (free tier)?",
-  body: "Your question and the document excerpts used to answer it are sent to Google. Google may use them to improve its products, and human reviewers may read them. Google asks that sensitive, confidential or personal information not be sent to its free tier, so do not allow this for such documents. Deleting a document in SourceLens does not delete what Google already received.",
+  body: "Your question and the document excerpts used to answer it are sent to Google. With this permission, Google Gemini's free tier may also receive the links of YouTube videos you add, to transcribe them. Google may use what it receives to improve its products, and human reviewers may read it. Google asks that sensitive, confidential or personal information not be sent to its free tier, so do not allow this for such documents. Deleting a document in SourceLens does not delete what Google already received.",
   toggle: "Allow Google Gemini (free tier).",
   notOffered: "Google's free tier is not offered in your region.",
 } as const;
