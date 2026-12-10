@@ -264,10 +264,11 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
                 aria-label={`Slide ${itemIndex + 1}: ${item.title}`}
                 onClick={() => setIndex(itemIndex)}
                 onKeyDown={onControlKeyDown}
-                className="flex aspect-video w-24 cursor-pointer flex-col items-start gap-1 overflow-hidden rounded-md border border-border bg-card p-1.5 text-left hover:border-border-strong aria-current:border-ring aria-current:bg-primary-soft"
+                className="flex aspect-video w-24 cursor-pointer items-start overflow-hidden rounded-md border border-border bg-card p-1.5 text-left hover:border-border-strong aria-current:border-ring aria-current:bg-primary-soft pointer-coarse:w-28"
               >
-                <span className="type-meta text-muted-foreground">{itemIndex + 1}</span>
-                <span className="line-clamp-2 text-[0.6875rem] leading-tight text-foreground-soft">
+                {/* Number and title share the lines, so a two-line title is never cut in half. */}
+                <span className="line-clamp-3 text-[0.6875rem] leading-tight text-foreground-soft">
+                  <span className="text-muted-foreground tabular-nums">{itemIndex + 1}</span>{" "}
                   {item.title}
                 </span>
               </button>

@@ -21,6 +21,7 @@ import {
   type LucideIcon,
   RefreshCwIcon,
   ShieldAlertIcon,
+  SlidersHorizontalIcon,
   SparklesIcon,
   SquareIcon,
 } from "lucide-react";
@@ -54,6 +55,7 @@ import {
 } from "@/components/tools/tool-run";
 import type { ToolRuns } from "@/components/tools/use-tool-runs";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, isApiError } from "@/lib/api/client";
 import { getSettings, updateSettings } from "@/lib/api/endpoints";
@@ -132,9 +134,11 @@ export interface ToolPanelProps {
 /**
  * One tool in the workspace's right panel (DESIGN.md section 7): what it does and its options
  * with a Generate button; then the live steps from the stream; then the result, an abstention
- * with the closest passages, or an error with a way forward. Results are kept in memory per tool
- * and per version (use-tool-runs.ts); nothing is saved on the server. Every statement shows its
- * citation numerals, which open the cited lines in the reader. Text is plain text throughout.
+ * with the closest passages, or an error with a way forward. Once a result is shown, the options
+ * card goes away and the same fields sit in a small "Options" popover beside Regenerate. Results
+ * are kept in memory per tool and per version (use-tool-runs.ts); nothing is saved on the server.
+ * Every statement shows its citation numerals, which open the cited lines in the reader. Text is
+ * plain text throughout.
  */
 export function ToolPanel({
   kind,
@@ -156,6 +160,10 @@ export function ToolPanel({
   const instructionId = useId();
   const countId = useId();
   const generateRef = useRef<HTMLButtonElement>(null);
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  /** The Options popover's own Regenerate closed it (see its `finalFocus`). */
+  const startedFromOptions = useRef(false);
 
   const single = SINGLE_DOCUMENT_TOOLS.includes(kind);
   const takesInstruction = kind === "writer" || kind === "research";
@@ -195,12 +203,35 @@ export function ToolPanel({
   const state = runs.get(key);
   const running = state?.phase === "running";
 
+  // ---------- Keep focus in the panel when Stop leaves ----------
+  // Stop goes away with the options card when a run ends. If focus was in this panel, it moves to
+  // the result's first action (or the heading) instead of falling back to the page.
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusInside = useRef(false);
+  useEffect(() => {
+    // `window.document`: the `document` prop (the open document) shadows the global here.
+    const page = window.document;
+    const onFocusIn = (event: FocusEvent) => {
+      focusInside.current =
+        event.target instanceof Node && (sectionRef.current?.contains(event.target) ?? false);
+    };
+    page.addEventListener("focusin", onFocusIn);
+    return () => page.removeEventListener("focusin", onFocusIn);
+  }, []);
+
   // ---------- Announce the end of a run once ----------
   const watched = useRef<ToolRunState | undefined>(undefined);
   useEffect(() => {
     const before = watched.current;
     watched.current = state;
     if (before?.phase !== "running" || !state || state.phase === "running") return;
+    const active = window.document.activeElement;
+    if (focusInside.current && (active === null || active === window.document.body)) {
+      const target =
+        sectionRef.current?.querySelector<HTMLElement>("[data-tool-focus]") ?? headingRef.current;
+      target?.focus();
+    }
     if (state.phase === "done") {
       const n = statementCount(state.result.output);
       announce(
@@ -227,16 +258,22 @@ export function ToolPanel({
     };
   };
 
-  const generate = () => {
+  /**
+   * `fromResult`: started from the result (Regenerate, the Options popover), whose buttons leave
+   * the page while it runs, so focus moves to Stop instead of falling back to the page.
+   */
+  const generate = (fromResult = false) => {
     if (takesInstruction && instruction.trim().length === 0) {
       setEmptyTried(true);
       announce("Write an instruction first.");
-      return;
+      return false;
     }
     const body = request();
-    if (!body) return;
+    if (!body) return false;
     setEmptyTried(false);
     runs.start(key, kind, body);
+    if (fromResult) window.requestAnimationFrame(() => stopRef.current?.focus());
+    return true;
   };
 
   // ---------- Consent for free providers (409 fallback_consent_required) ----------
@@ -255,6 +292,116 @@ export function ToolPanel({
   });
   const failedError = state?.phase === "failed" ? displayError(state.error) : null;
   const consentReason = isApiError(failedError) ? failedError.pausedReason : null;
+
+  // ---------- Options: in the card before a result, in the "Options" popover after one ----------
+  const hasOptions = takesInstruction || countChoice !== null;
+  const optionFields = (
+    <>
+      {takesInstruction ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={instructionId} className="type-label text-foreground">
+            {INSTRUCTION_LABEL[kind as "writer" | "research"]}
+          </label>
+          <Textarea
+            id={instructionId}
+            value={instruction}
+            onChange={(event) => {
+              setEmptyTried(false);
+              setInstruction(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              // The form decides: Generate in the card, Regenerate in the popover.
+              event.currentTarget.form?.requestSubmit();
+            }}
+            maxLength={TOOL_LIMITS.instructionMaxChars}
+            rows={3}
+            placeholder={INSTRUCTION_PLACEHOLDER[kind as "writer" | "research"]}
+            aria-invalid={emptyTried ? true : undefined}
+            className="max-h-48"
+          />
+          {emptyTried ? (
+            <p role="alert" className="type-ui-sm text-status-error">
+              Write what you want first.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {takesInstruction ? (
+        <ScopeChoice
+          value={effectiveScope}
+          onChange={setScope}
+          documentAvailable={docReady}
+          documentTitle={document?.title ?? null}
+          readyCount={readyCount}
+        />
+      ) : null}
+
+      {countChoice ? (
+        <div className="flex items-center gap-3">
+          <label htmlFor={countId} className="type-ui-sm text-foreground">
+            Number of {countChoice.noun}s
+          </label>
+          <select
+            id={countId}
+            value={count}
+            onChange={(event) => setCount(Number(event.target.value))}
+            className="h-9 rounded-lg border border-input bg-input-background px-2 type-ui text-foreground pointer-coarse:h-11"
+          >
+            {Array.from(
+              { length: countChoice.max - countChoice.min + 1 },
+              (_, index) => countChoice.min + index,
+            ).map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const optionsControl = (
+    <Popover
+      open={optionsOpen}
+      onOpenChange={(open) => {
+        if (open) startedFromOptions.current = false;
+        setOptionsOpen(open);
+      }}
+    >
+      <PopoverTrigger render={<Button variant="outline" size="sm" />}>
+        <SlidersHorizontalIcon aria-hidden="true" />
+        Options
+      </PopoverTrigger>
+      {/* Closed by its own Regenerate, the popover leaves focus alone: its trigger leaves the
+          page while the run goes, and generate(true) moves focus to Stop. */}
+      <PopoverContent align="start" className="w-80" finalFocus={() => !startedFromOptions.current}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (running) return;
+            if (generate(true)) {
+              startedFromOptions.current = true;
+              setOptionsOpen(false);
+            }
+          }}
+        >
+          <PopoverTitle>{`${label} options`}</PopoverTitle>
+          {optionFields}
+          <span className="flex">
+            <Button type="submit" size="sm" disabled={!online}>
+              <RefreshCwIcon aria-hidden="true" />
+              Regenerate
+            </Button>
+          </span>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
 
   // ---------- Layout ----------
   let blocked: ReactNode = null;
@@ -307,11 +454,16 @@ export function ToolPanel({
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col">
+    <section ref={sectionRef} aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-5 px-4 py-5 sm:px-5">
           <header className="flex flex-col gap-2">
-            <h2 id={headingId} className="flex items-center gap-2 type-title text-foreground">
+            <h2
+              ref={headingRef}
+              id={headingId}
+              tabIndex={-1}
+              className="flex items-center gap-2 type-title text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
               <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft">
                 <Icon aria-hidden="true" className="size-4 text-link" />
               </span>
@@ -321,86 +473,27 @@ export function ToolPanel({
           </header>
 
           {blocked ??
-            (kind === "summary" && state && state.phase !== "running" ? null : (
+            // Once there is a result it is the main thing: the options move into the compact
+            // "Options" popover beside Regenerate. Summary has no options at all.
+            (state &&
+            state.phase !== "running" &&
+            (kind === "summary" || state.phase === "done") ? null : (
               <form
                 className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  generate();
+                  if (!running) generate();
                 }}
               >
-                {takesInstruction ? (
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor={instructionId} className="type-label text-foreground">
-                      {INSTRUCTION_LABEL[kind as "writer" | "research"]}
-                    </label>
-                    <Textarea
-                      id={instructionId}
-                      value={instruction}
-                      onChange={(event) => {
-                        setEmptyTried(false);
-                        setInstruction(event.target.value);
-                      }}
-                      onKeyDown={(event) => {
-                        if (
-                          event.key !== "Enter" ||
-                          event.shiftKey ||
-                          event.nativeEvent.isComposing
-                        )
-                          return;
-                        event.preventDefault();
-                        if (!running) generate();
-                      }}
-                      maxLength={TOOL_LIMITS.instructionMaxChars}
-                      rows={3}
-                      placeholder={INSTRUCTION_PLACEHOLDER[kind as "writer" | "research"]}
-                      aria-invalid={emptyTried ? true : undefined}
-                      className="max-h-48"
-                    />
-                    {emptyTried ? (
-                      <p role="alert" className="type-ui-sm text-status-error">
-                        Write what you want first.
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {takesInstruction ? (
-                  <ScopeChoice
-                    value={effectiveScope}
-                    onChange={setScope}
-                    documentAvailable={docReady}
-                    documentTitle={document?.title ?? null}
-                    readyCount={readyCount}
-                  />
-                ) : null}
-
-                {countChoice ? (
-                  <div className="flex items-center gap-3">
-                    <label htmlFor={countId} className="type-ui-sm text-foreground">
-                      Number of {countChoice.noun}s
-                    </label>
-                    <select
-                      id={countId}
-                      value={count}
-                      onChange={(event) => setCount(Number(event.target.value))}
-                      className="h-9 rounded-lg border border-input bg-input-background px-2 type-ui text-foreground"
-                    >
-                      {Array.from(
-                        { length: countChoice.max - countChoice.min + 1 },
-                        (_, index) => countChoice.min + index,
-                      ).map((value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-
+                {optionFields}
                 <div className="flex flex-wrap items-center gap-2">
                   {running ? (
-                    <Button type="button" variant="outline" onClick={() => runs.stop(key)}>
+                    <Button
+                      ref={stopRef}
+                      type="button"
+                      variant="outline"
+                      onClick={() => runs.stop(key)}
+                    >
                       <SquareIcon aria-hidden="true" />
                       Stop
                     </Button>
@@ -430,7 +523,8 @@ export function ToolPanel({
               }
               activeJumpKey={activeJumpKey}
               onJump={onJump}
-              onRegenerate={generate}
+              onRegenerate={() => generate(true)}
+              optionsControl={hasOptions ? optionsControl : null}
               onReviewConsent={() => setConsentOpen(true)}
               consentReason={consentReason}
               error={failedError}
@@ -543,6 +637,7 @@ function RunBody({
   activeJumpKey,
   onJump,
   onRegenerate,
+  optionsControl,
   onReviewConsent,
   consentReason,
   error,
@@ -555,6 +650,8 @@ function RunBody({
   activeJumpKey: string | null;
   onJump: (target: JumpTarget) => void;
   onRegenerate: () => void;
+  /** The "Options" popover shown beside Regenerate, for tools that have options. */
+  optionsControl: ReactNode;
   onReviewConsent: () => void;
   consentReason: PausedReason | null;
   error: unknown;
@@ -575,7 +672,7 @@ function RunBody({
         <PanelNote>
           Stopped. Nothing was shown.
           <span className="mt-3 flex">
-            <Button variant="outline" size="sm" onClick={onRegenerate}>
+            <Button data-tool-focus variant="outline" size="sm" onClick={onRegenerate}>
               Try again
             </Button>
           </span>
@@ -629,6 +726,7 @@ function RunBody({
           activeJumpKey={activeJumpKey}
           onJump={onJump}
           onRegenerate={onRegenerate}
+          optionsControl={optionsControl}
         />
       );
   }
@@ -645,6 +743,7 @@ function ResultBlock({
   activeJumpKey,
   onJump,
   onRegenerate,
+  optionsControl,
 }: {
   kind: ToolKind;
   label: string;
@@ -656,6 +755,7 @@ function ResultBlock({
   activeJumpKey: string | null;
   onJump: (target: JumpTarget) => void;
   onRegenerate: () => void;
+  optionsControl: ReactNode;
 }) {
   const output = result.output;
   const citationProps = { messageId: toolMessageId(runId), activeJumpKey, onJump };
@@ -710,10 +810,11 @@ function ResultBlock({
   return (
     <article aria-label={`${label} result`} className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onRegenerate}>
+        <Button data-tool-focus variant="outline" size="sm" onClick={onRegenerate}>
           <RefreshCwIcon aria-hidden="true" />
           Regenerate
         </Button>
+        {optionsControl}
         <Button variant="ghost" size="sm" onClick={() => void copy()}>
           <CopyIcon aria-hidden="true" />
           Copy
@@ -726,13 +827,18 @@ function ResultBlock({
 
       <OutputView output={output} {...citationProps} />
 
-      <AnswerNotices notices={result.notices} />
+      {/* The removed count is reported once, below: a tool's count also includes statements cut
+          by its length caps, so the answer notice's reason ("the cited text did not support
+          them") would not always be true here. */}
+      <AnswerNotices
+        notices={result.notices.filter((notice) => notice.code !== "statements_removed")}
+      />
 
       <div className="flex flex-col gap-1.5 border-t border-border pt-4">
         <p className="type-meta text-foreground-soft">
           {`${pluralize(count, "statement")} shown, each checked against the text it cites.`}
           {result.removedCount > 0
-            ? ` ${pluralize(result.removedCount, "statement")} removed because the cited text did not support ${result.removedCount === 1 ? "it" : "them"}.`
+            ? ` ${pluralize(result.removedCount, "statement")} removed by the checks.`
             : ""}
         </p>
         <p className="type-meta wrap-break-word text-muted-foreground">
