@@ -21,10 +21,13 @@ import {
   readVideoMeta,
   type Segment,
   TRANSCRIBE_INSTRUCTIONS,
+  TRANSCRIBE_MAX_ATTEMPTS,
+  TRANSCRIBE_RETRY_PAUSES_MS,
   TranscribeError,
   type Transcriber,
   transcriptBlocks,
   UNAVAILABLE_HERE,
+  YOUTUBE_DEADLINE_MS,
 } from "./youtube.js";
 
 const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
@@ -389,6 +392,100 @@ describe("prepareYoutubeVideo", () => {
     expect(err?.code).toBe("provider_unavailable");
     expect(called).toBe(false);
     expect(store.usage).toHaveLength(0);
+  });
+
+  /** A transcriber that is overloaded (503) for its first `failures` calls, then answers. */
+  const overloaded = (failures: number) => {
+    const state = { calls: 0 };
+    const transcriber: Transcriber = async () => {
+      state.calls++;
+      if (state.calls <= failures) throw new TranscribeError("unavailable", { httpStatus: 503 });
+      return {
+        segments: speech(8),
+        modelReported: "m",
+        usage: { inputTokens: 1, outputTokens: 1, reasoningTokens: 0, costUsd: 0 },
+      };
+    };
+    return { state, transcriber };
+  };
+  /** The route's own deadline, long enough for every attempt and pause. */
+  const routeArgs = (d: ReturnType<typeof deps>) => ({
+    ...args(d),
+    deadlineAt: Date.now() + YOUTUBE_DEADLINE_MS,
+  });
+  /** Counts the requests taken from the daily allowance. */
+  const countReservations = (store: ReturnType<typeof memoryStore>) => {
+    const counted = { reserved: 0 };
+    const reserve = store.reserveWithLimits.bind(store);
+    store.reserveWithLimits = async (...a: Parameters<typeof reserve>) => {
+      counted.reserved++;
+      return reserve(...a);
+    };
+    return counted;
+  };
+
+  it("tries again while Gemini is overloaded, with a request and a usage row per attempt", async () => {
+    const store = memoryStore();
+    const counted = countReservations(store);
+    const { state, transcriber } = overloaded(2);
+    const slept: number[] = [];
+    const d = {
+      ...deps(transcriber, store),
+      sleep: async (ms: number) => {
+        slept.push(ms);
+      },
+    };
+    const prepared = await prepareYoutubeVideo(VIDEO, routeArgs(d));
+    expect(state.calls).toBe(3);
+    expect(slept).toEqual(TRANSCRIBE_RETRY_PAUSES_MS.slice(0, 2));
+    expect(counted.reserved).toBe(3);
+    expect(store.usage.map((u) => [u.outcome, u.httpStatus])).toEqual([
+      ["unavailable", 503],
+      ["unavailable", 503],
+    ]);
+    await prepared.recordUsage(["doc-1"]);
+    expect(store.usage[2]).toMatchObject({ outcome: "ok", documentIds: ["doc-1"] });
+  });
+
+  it("gives up after the last attempt, and tries no other failure again", async () => {
+    const store = memoryStore();
+    const always = overloaded(Number.POSITIVE_INFINITY);
+    const d = { ...deps(always.transcriber, store), sleep: async () => {} };
+    const err = await httpErrorOf(prepareYoutubeVideo(VIDEO, routeArgs(d)));
+    expect(err?.code).toBe("provider_unavailable");
+    expect(err?.message).toMatch(/not answering right now/);
+    expect(always.state.calls).toBe(TRANSCRIBE_MAX_ATTEMPTS);
+    expect(store.usage).toHaveLength(TRANSCRIBE_MAX_ATTEMPTS);
+
+    let refusedCalls = 0;
+    const refused: Transcriber = async () => {
+      refusedCalls++;
+      throw new TranscribeError("refused", { httpStatus: 200 });
+    };
+    const d2 = { ...deps(refused, memoryStore()), sleep: async () => {} };
+    expect((await httpErrorOf(prepareYoutubeVideo(VIDEO, args(d2))))?.code).toBe("invalid_input");
+    expect(refusedCalls).toBe(1);
+  });
+
+  it("does not try again without enough time left or another request from the allowance", async () => {
+    const late = overloaded(1);
+    const d = { ...deps(late.transcriber), sleep: async () => {} };
+    const err = await httpErrorOf(
+      prepareYoutubeVideo(VIDEO, { ...args(d), deadlineAt: Date.now() + 40_000 }),
+    );
+    expect(err?.code).toBe("provider_unavailable");
+    expect(late.state.calls).toBe(1);
+
+    const store = memoryStore();
+    let reservations = 0;
+    store.reserveWithLimits = async () => ++reservations === 1;
+    const spent = overloaded(1);
+    const d2 = { ...deps(spent.transcriber, store), sleep: async () => {} };
+    const err2 = await httpErrorOf(prepareYoutubeVideo(VIDEO, args(d2)));
+    // The overload the person met, not "no more videos today".
+    expect(err2?.message).toMatch(/not answering right now/);
+    expect(spent.state.calls).toBe(1);
+    expect(reservations).toBe(2);
   });
 
   it("refuses an address that is not a video before anything is fetched", async () => {

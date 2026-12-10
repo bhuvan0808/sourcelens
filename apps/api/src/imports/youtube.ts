@@ -37,6 +37,19 @@ export const TRANSCRIPT_MAX_OUTPUT_TOKENS = 32_000;
 const VIDEO_FPS = 0.1;
 /** The slot id written to model_usage for transcripts. */
 export const TRANSCRIBE_SLOT_ID = "gemini-youtube";
+/**
+ * Transcription attempts for one import. Gemini's free tier often answers "high demand" (503,
+ * outcome "unavailable"), in bursts: with real providers on 10 December 2026, four imports in a
+ * row failed that way, three attempts within 17 seconds all failed, and a single call a minute
+ * later succeeded. So the pauses grow, spreading four attempts over about half a minute. Only
+ * "unavailable" is tried again; each attempt takes one request from the daily allowance and gets
+ * its own model_usage row.
+ */
+export const TRANSCRIBE_MAX_ATTEMPTS = 4;
+/** The pause before the second, third and fourth attempt. */
+export const TRANSCRIBE_RETRY_PAUSES_MS: readonly number[] = [3_000, 8_000, 15_000];
+/** A further attempt starts only with at least this long left before the import's deadline. */
+export const TRANSCRIBE_RETRY_MIN_LEFT_MS = 45_000;
 
 export const NO_SPEECH = "This video has no speech SourceLens could transcribe.";
 export const UNAVAILABLE_HERE = "YouTube videos cannot be read from here right now.";
@@ -537,6 +550,24 @@ export interface YoutubeDeps {
   /** AI_MOCK: no quota or circuit is touched, like the mock chain. */
   mock: boolean;
   now?: () => number;
+  /** The wait between transcription attempts; resolves early when the signal aborts (tests). */
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+/** As in llm/chain.ts: resolves after `ms`, or as soon as the signal aborts. */
+function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 }
 
 export interface PreparedVideo {
@@ -550,9 +581,10 @@ export interface PreparedVideo {
 }
 
 /**
- * Reads a video into PDF bytes: oEmbed title and channel, one Gemini transcription (within the
- * daily free allowance), the transcript checks, then the layout. Every transcription attempt is
- * recorded in model_usage, failed ones here and successful ones through `recordUsage`.
+ * Reads a video into PDF bytes: oEmbed title and channel, a Gemini transcription (within the daily
+ * free allowance; tried up to TRANSCRIBE_MAX_ATTEMPTS times while Gemini is overloaded), the
+ * transcript checks, then the layout. Every transcription attempt is recorded in model_usage,
+ * failed ones here and the successful one through `recordUsage`.
  */
 export async function prepareYoutubeVideo(
   rawUrl: string,
@@ -592,7 +624,9 @@ export async function prepareYoutubeVideo(
     );
   }
 
-  const started = now();
+  const firstStarted = now();
+  /** When the current attempt started: each usage row carries its own attempt's latency. */
+  let started = firstStarted;
   const record = (
     outcome: Outcome,
     result: { modelReported?: string; usage?: CallUsage | null } = {},
@@ -612,25 +646,46 @@ export async function prepareYoutubeVideo(
       recordTranscription(deps.store, { ...base, documentIds });
   };
 
+  const sleep = deps.sleep ?? defaultSleep;
   let result: TranscribeResult;
-  try {
-    result = await deps.transcriber({ url: sourceUrl, signal });
-  } catch (err) {
-    const failed = err instanceof TranscribeError ? err : null;
-    const outcome: Outcome = clientSignal.aborted
-      ? "aborted"
-      : deadline.aborted
-        ? "deadline"
-        : (failed?.outcome ?? "unavailable");
-    await record(
-      outcome,
-      { usage: failed?.usage ?? null },
-      { httpStatus: failed?.httpStatus ?? null, limitSource: failed?.limitSource ?? null },
-    )([]);
-    log.info("youtube_transcribe_failed", { runId, outcome, ms: now() - started });
-    throw transcribeErrorToHttp(outcome);
+  for (let attempt = 1; ; attempt++) {
+    started = now();
+    try {
+      result = await deps.transcriber({ url: sourceUrl, signal });
+      break;
+    } catch (err) {
+      const failed = err instanceof TranscribeError ? err : null;
+      const outcome: Outcome = clientSignal.aborted
+        ? "aborted"
+        : deadline.aborted
+          ? "deadline"
+          : (failed?.outcome ?? "unavailable");
+      await record(
+        outcome,
+        { usage: failed?.usage ?? null },
+        { httpStatus: failed?.httpStatus ?? null, limitSource: failed?.limitSource ?? null },
+      )([]);
+      log.info("youtube_transcribe_failed", { runId, outcome, attempt, ms: now() - started });
+      const pause = TRANSCRIBE_RETRY_PAUSES_MS[attempt - 1] ?? 0;
+      const tryAgain =
+        outcome === "unavailable" &&
+        attempt < TRANSCRIBE_MAX_ATTEMPTS &&
+        args.deadlineAt - now() - pause >= TRANSCRIBE_RETRY_MIN_LEFT_MS;
+      if (!tryAgain) throw transcribeErrorToHttp(outcome);
+      await sleep(pause, signal);
+      if (signal.aborted)
+        throw transcribeErrorToHttp(clientSignal.aborted ? "aborted" : "deadline");
+      // Another request from the daily allowance; none left (or the model's circuit is open):
+      // the answer is the overload the person just met, not "no more videos today".
+      if (
+        !deps.mock &&
+        !(await reserveTranscription(deps.store, deps.cfg, slot, new Date(now())))
+      ) {
+        throw transcribeErrorToHttp(outcome);
+      }
+    }
   }
-  const transcribeMs = now() - started;
+  const transcribeMs = now() - firstStarted;
   const recordOk = record("ok", result);
 
   try {
