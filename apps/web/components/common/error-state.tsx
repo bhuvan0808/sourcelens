@@ -11,9 +11,10 @@ import { describeError } from "@/lib/api/errors";
 import { signInHref } from "@/lib/auth/paths";
 
 /**
- * An error in place of the content that failed: what happened, then what to do (DESIGN.md
- * section 10). Pass the error from a query, mutation, `askStream` or `uploadPdf`, and `onRetry`
- * (for example `query.refetch`) so "Try again" can work. Copy comes from `describeError`.
+ * An error in place of the content that failed, on a card with an icon: what happened, then what
+ * to do, never coral (DESIGN.md section 8). Pass the error from a query, mutation, `askStream` or
+ * `uploadPdf`, and `onRetry` (for example `query.refetch`) so "Try again" can work. Copy comes
+ * from `describeError`.
  */
 export function ErrorState({
   error,
@@ -52,16 +53,21 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-start gap-2 border-l-2 border-danger py-1 pl-4",
+        "flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left",
         className,
       )}
     >
-      <p className="flex items-center gap-2 type-ui font-medium text-foreground">
-        <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0 text-danger" />
-        {title}
-      </p>
-      <p className="max-w-measure type-ui text-muted-foreground">{message}</p>
-      {next && <div className="mt-2">{next}</div>}
+      <span
+        aria-hidden="true"
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-status-error-soft"
+      >
+        <CircleAlertIcon className="size-4 text-status-error" />
+      </span>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <p className="type-ui font-medium text-foreground">{title}</p>
+        <p className="max-w-measure type-ui text-foreground-soft">{message}</p>
+        {next && <div className="mt-2">{next}</div>}
+      </div>
     </div>
   );
 }

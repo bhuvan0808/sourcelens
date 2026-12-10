@@ -129,6 +129,7 @@ export function ReceiptsScreen() {
   } else if (receipts) {
     body = (
       <EmptyState
+        icon={ReceiptTextIcon}
         label="No receipts yet"
         action={
           <Button variant="outline" nativeButton={false} render={<Link href="/library" />}>

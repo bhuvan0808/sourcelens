@@ -2,8 +2,8 @@ import { cn } from "cn";
 import type { ReactNode } from "react";
 
 /**
- * A horizontal hairline. `strong` for rules that carry meaning, `dashed` for receipts
- * (DESIGN.md: "dashed rules, like a till slip").
+ * A horizontal divider. `default` is the decorative hairline (`border`), `strong` one that must
+ * be seen (`border-strong`), `dashed` the tear lines of a receipt slip.
  */
 export function Rule({
   variant = "default",
@@ -16,9 +16,9 @@ export function Rule({
     <hr
       className={cn(
         "w-full border-0 border-t",
-        variant === "default" && "border-rule",
-        variant === "strong" && "border-rule-strong",
-        variant === "dashed" && "border-dashed border-rule-strong",
+        variant === "default" && "border-border",
+        variant === "strong" && "border-border-strong",
+        variant === "dashed" && "border-dashed border-border-strong",
         className,
       )}
     />
@@ -26,32 +26,27 @@ export function Rule({
 }
 
 /**
- * A section start: a hairline, a mono section number ("01") and a heading in `title`
- * (DESIGN.md section 4: rules and numbers, not cards). Renders an <h2>; pass `id` to link to it.
+ * A section heading in the app's look (the same as `SectionTitle` on the long-form pages): an
+ * <h2> in Outfit with a short violet bar before it, no rule and no section number. Pass `id` to
+ * link to it. `number` is accepted for older callers and not shown.
  */
 export function SectionHeading({
-  number,
   children,
   id,
   className,
 }: {
+  /** @deprecated Section numbers are no longer shown (DESIGN.md section 1). */
   number?: string;
   children: ReactNode;
   id?: string;
   className?: string;
 }) {
   return (
-    <div className={cn("border-t border-rule pt-4", className)}>
-      <div className="flex items-baseline gap-4">
-        {number && (
-          <span aria-hidden="true" className="type-label text-muted-foreground">
-            {number}
-          </span>
-        )}
-        <h2 id={id} className="type-title text-foreground">
-          {children}
-        </h2>
-      </div>
+    <div className={cn("flex items-center gap-3", className)}>
+      <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-full bg-primary" />
+      <h2 id={id} className="scroll-mt-20 type-title text-foreground">
+        {children}
+      </h2>
     </div>
   );
 }

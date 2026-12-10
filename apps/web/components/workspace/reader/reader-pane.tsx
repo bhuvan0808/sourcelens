@@ -123,10 +123,10 @@ export function ReaderPane({
         <StateFrame>
           <div
             role="alert"
-            className="flex flex-col items-start gap-2 border-l-2 border-danger py-1 pl-4"
+            className="flex flex-col items-start gap-2 rounded-2xl border border-border bg-card p-4"
           >
             <p className="type-ui font-medium text-foreground">The PDF could not be shown</p>
-            <p className="max-w-measure type-ui text-muted-foreground">
+            <p className="max-w-measure type-ui text-foreground-soft">
               Your browser could not open this file. Answers and their quoted sources still work.
               Try again to download a fresh copy.
             </p>

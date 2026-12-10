@@ -10,15 +10,16 @@ import type { ReactNode } from "react";
 
 export type StatusTone = "verified" | "caution" | "danger" | "neutral";
 
+/** The approved status colours (DESIGN.md section 2); the tone names are the older ones. */
 const TONE: Record<StatusTone, { icon: LucideIcon; text: string }> = {
-  verified: { icon: CircleCheckIcon, text: "text-verified" },
-  caution: { icon: TriangleAlertIcon, text: "text-caution" },
-  danger: { icon: CircleAlertIcon, text: "text-danger" },
+  verified: { icon: CircleCheckIcon, text: "text-status-success" },
+  caution: { icon: TriangleAlertIcon, text: "text-status-warning" },
+  danger: { icon: CircleAlertIcon, text: "text-status-error" },
   neutral: { icon: InfoIcon, text: "text-muted-foreground" },
 };
 
 /**
- * Status as an icon and words, never colour alone (DESIGN.md section 9). For example
+ * Status as an icon and words, never colour alone (DESIGN.md section 8). For example
  * `<StatusLine tone="caution">2 pages not read</StatusLine>`. Pass `icon` to change the glyph.
  */
 export function StatusLine({
