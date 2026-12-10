@@ -25,3 +25,9 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 - **What was wrong.** The AI made the first commit (`3269d32`, "Add SourceLens scaffold…") at 00:44 while three build agents were still writing files: the web foundation (running since 00:18), and the API's account and document routes (running since 00:28). `git add` picked those files up mid-edit, so the commit holds code that no one had reviewed or tested, under a message that describes only a scaffold. Seven of its API files changed again before those agents finished.
 - **How it was caught.** Before the next commit, the AI listed the first commit's files with `git show --stat` and compared the commit time with the agents' run times.
 - **Fix.** Commits now wait until the workflow that owns the files has finished and the AI has re-run the checks itself. The half-written files are completed in the commits after `3269d32`; history is not rewritten, because the branch is already public.
+
+## 2026-12-10 · The decision record called four guide sections unchanged that it overrides
+
+- **What was wrong.** The agent that wrote `docs/DECISIONS.md` listed guide sections 2, 11.1, 11.3 and 18.3 as "unchanged", although the record's own decisions change them. Coding agents use that list to decide which text binds them, so they would have built against rules the record had replaced.
+- **How it was caught.** One of three independent review agents, each checking the record from a different angle, flagged it (issue 38 of 55 in the record's Verification log).
+- **Fix.** The supersession lists were corrected, and section 2.6 ("Where data goes and what deletion cannot reach") was added to state the replacement rules in one place.
