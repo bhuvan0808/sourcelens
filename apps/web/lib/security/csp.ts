@@ -16,6 +16,12 @@
 /** Cloudflare Turnstile, the bot check on guest sign-in: its script, and the frame it draws. */
 const TURNSTILE = "https://challenges.cloudflare.com";
 
+/** The player for YouTube documents: the privacy-enhanced embed, which sets no cookies until play. */
+const YOUTUBE_PLAYER = "https://www.youtube-nocookie.com";
+
+/** YouTube video thumbnails, shown beside YouTube documents. */
+const YOUTUBE_THUMBNAILS = "https://i.ytimg.com";
+
 export type CspMode = "report-only" | "enforce";
 
 export type CspInput = {
@@ -31,9 +37,10 @@ export type CspInput = {
 
 /**
  * Pages that get a nonce. Only pages rendered on every request can: Next.js writes the nonce
- * into its inline scripts while rendering, and a prerendered page has none. These are the
- * signed-in sections, which show document text, and /sign-in. If one of them is ever made
- * static, remove it here first, or its scripts will be blocked.
+ * into its inline scripts while rendering, and a prerendered page has none. These are the home
+ * ("/", which reads the session and can show the person's chat and document titles), the
+ * signed-in sections, which show document text, and /sign-in. If one of them is ever made static,
+ * remove it here first, or its scripts will be blocked.
  *
  * The list is exact routes, not prefixes, and must match the ƒ pages in the build's route table.
  * An address under one of them that matches no route (/library/xyz) is answered with the
@@ -44,6 +51,7 @@ export type CspInput = {
  * therefore full page loads (components/shell/document-link.tsx).
  */
 const NONCE_ROUTES = [
+  /^\/$/,
   /^\/sign-in$/,
   /^\/library$/,
   /^\/workspace$/,
@@ -108,15 +116,17 @@ export function buildCsp({ apiUrl, supabaseUrl, isDev = false, nonce }: CspInput
     // run no script, and img-src, font-src and connect-src below leave injected CSS nowhere to
     // send anything.
     ["style-src", ["'self'", "'unsafe-inline'"]],
-    // Signed PDF URLs are fetched by pdf.js (connect-src), never shown as images, so no remote
-    // image origin: a Markdown image in an answer cannot send text anywhere (11.3 threat table).
-    ["img-src", ["'self'", "blob:", "data:"]],
+    // Signed PDF URLs are fetched by pdf.js (connect-src), never shown as images. The one remote
+    // image origin is YouTube's thumbnail host, for YouTube documents. Answers still cannot show
+    // images: the allow-listed Markdown component drops them (11.3 threat table).
+    ["img-src", ["'self'", "blob:", "data:", YOUTUBE_THUMBNAILS]],
     ["font-src", ["'self'"]],
     // The API, and Supabase: auth, Realtime, and Storage for uploads and the signed PDF URLs.
     ["connect-src", ["'self'", api, supabase, supabaseSocket]],
     // The pdf.js worker is bundled and served from this origin; blob: is pdf.js's fallback.
     ["worker-src", ["'self'", "blob:"]],
-    ["frame-src", [TURNSTILE]],
+    // Turnstile's challenge, and the YouTube player for YouTube documents.
+    ["frame-src", [TURNSTILE, YOUTUBE_PLAYER]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
     ["form-action", ["'self'"]],

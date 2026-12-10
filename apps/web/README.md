@@ -51,14 +51,25 @@ app is built, so set it in the Vercel project and redeploy. Before switching, us
 pages on production with the console open (upload, open a PDF in the reader, ask a question, sign
 in as a guest and with Google) and confirm that no "Report Only" message appears.
 
-Two rules keep the nonce policy on the signed-in pages:
+The pages rendered per request carry a nonce policy: the home `/` (it reads the session and can
+show the person's chat and document titles in the sidebar), `/sign-in`, and the signed-in pages
+(`/library`, `/workspace`, `/receipts`, `/receipts/[id]`, `/account`). `/how-it-works`, `/privacy`
+and the not-found page are static and allow inline scripts; they show no user content.
+
+Two rules keep it that way:
 
 - A new page rendered per request is added to `NONCE_ROUTES` in `lib/security/csp.ts`. The list
   is exact routes, because an unknown address is answered with the static not-found page, which
   cannot carry a nonce.
-- A link from a static page (marketing, not-found, the error page) to `/sign-in` or a signed-in
-  page uses `components/shell/document-link.tsx`, not `next/link`. A policy belongs to the
-  document, so an in-place navigation would leave the app under the static pages' policy.
+- A link from a static page (`/how-it-works`, `/privacy`, not-found, the error page) to `/`,
+  `/sign-in` or a signed-in page uses `components/shell/document-link.tsx`, not `next/link`. A
+  policy belongs to the document, so an in-place navigation would leave the app under the static
+  pages' policy. The top bar's `variant="public"` and the site footer already do this.
+
+Beyond this origin, the policy allows Cloudflare Turnstile (guest sign-in), the API and Supabase,
+and, for YouTube documents, the privacy-enhanced player `https://www.youtube-nocookie.com`
+(`frame-src`) and thumbnails from `https://i.ytimg.com` (`img-src`). Fonts are self-hosted by
+`next/font`, so no font origin is listed.
 
 ## Deployment
 

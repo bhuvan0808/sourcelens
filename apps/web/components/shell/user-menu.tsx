@@ -1,13 +1,19 @@
 "use client";
 
 import { PLAN_LIMITS } from "@sourcelens/shared";
-import { ChevronDownIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  LibraryIcon,
+  LogOutIcon,
+  ReceiptIcon,
+  ShieldCheckIcon,
+  UserRoundIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { APP_NAV } from "@/components/shell/app-nav";
 import { isCurrentPath } from "@/components/shell/nav-link";
 import {
   AlertDialog,
@@ -34,14 +40,20 @@ import { AuthActionError, linkGoogle, useSignOut } from "@/lib/auth/client";
 import { viewerLabel } from "@/lib/auth/viewer";
 import { useViewer } from "@/lib/auth/viewer-context";
 
+const MENU_LINKS = [
+  { href: "/library", label: "Library", icon: LibraryIcon },
+  { href: "/receipts", label: "Receipts", icon: ReceiptIcon },
+  { href: "/account", label: "Account", icon: UserRoundIcon },
+] as const;
+
 function initialOf(label: string): string {
   return label.trim().charAt(0).toUpperCase() || "?";
 }
 
 /**
- * The account menu at the right of the site header: who is signed in, the section links on
- * small screens, "Keep your workspace: link Google" for guests, and sign out. A guest is asked
- * to confirm, because a guest session cannot be resumed.
+ * The account menu at the right of the top bar: an initial avatar (a "Guest" badge for guests),
+ * who is signed in, Library, Receipts, Account, "Keep your workspace: link Google" for guests, and
+ * Sign out. A guest is asked to confirm, because a guest session cannot be resumed.
  */
 export function UserMenu() {
   const viewer = useViewer();
@@ -73,21 +85,18 @@ export function UserMenu() {
             <Button
               variant="ghost"
               size="sm"
-              className="gap-1.5 px-1.5"
+              className="shrink-0 gap-1.5 px-1.5"
               aria-label={`Account menu, signed in as ${label}`}
             />
           }
         >
-          {viewer.isGuest ? (
-            <Badge>Guest</Badge>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="flex size-7 items-center justify-center rounded-full border border-rule-strong bg-surface type-meta text-foreground"
-            >
-              {initialOf(label)}
-            </span>
-          )}
+          <span
+            aria-hidden="true"
+            className="flex size-7 items-center justify-center rounded-full bg-primary type-ui-sm font-semibold text-primary-foreground"
+          >
+            {initialOf(label)}
+          </span>
+          {viewer.isGuest && <Badge className="hidden sm:inline-flex">Guest</Badge>}
           <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
@@ -103,32 +112,36 @@ export function UserMenu() {
           </div>
           <DropdownMenuSeparator />
 
-          <DropdownMenuGroup className="md:hidden">
-            {APP_NAV.map((item) => {
+          <DropdownMenuGroup>
+            {MENU_LINKS.map((item) => {
               const current = isCurrentPath(pathname, item.href);
+              const Icon = item.icon;
               return (
                 <DropdownMenuLinkItem
                   key={item.href}
                   render={<Link href={item.href} />}
                   aria-current={current ? "page" : undefined}
-                  className="aria-[current=page]:font-medium aria-[current=page]:shadow-[inset_2px_0_0_var(--indigo)]"
+                  className="aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium"
                 >
+                  <Icon aria-hidden="true" className="text-muted-foreground" />
                   {item.label}
                 </DropdownMenuLinkItem>
               );
             })}
-            <DropdownMenuSeparator />
           </DropdownMenuGroup>
+          <DropdownMenuSeparator />
 
           {viewer.isGuest && (
             <>
               <DropdownMenuItem onClick={handleLinkGoogle}>
+                <ShieldCheckIcon aria-hidden="true" className="text-muted-foreground" />
                 Keep your workspace: link Google
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
           )}
           <DropdownMenuItem onClick={handleSignOut} disabled={pending}>
+            <LogOutIcon aria-hidden="true" className="text-muted-foreground" />
             {pending ? "Signing out" : "Sign out"}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -153,6 +166,7 @@ export function UserMenu() {
                 void signOut();
               }}
             >
+              <LogOutIcon aria-hidden="true" data-icon="inline-start" />
               {pending ? "Signing out" : "Sign out"}
             </AlertDialogAction>
           </AlertDialogFooter>

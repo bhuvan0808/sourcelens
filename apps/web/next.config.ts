@@ -6,6 +6,9 @@ import { parseCspMode, securityHeaders } from "./lib/security/csp";
 const cspMode = parseCspMode(process.env.CSP_MODE);
 
 const nextConfig: NextConfig = {
+  // Local only: lets parallel dev servers and builds each use their own output folder
+  // (NEXT_DIST_DIR=.next-agent2). Unset everywhere else, including on Vercel.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   transpilePackages: ["@sourcelens/shared"],
   // Compiles the build's CSP_MODE into proxy.ts, so its policy can never disagree with headers().
   env: { CSP_MODE: cspMode },

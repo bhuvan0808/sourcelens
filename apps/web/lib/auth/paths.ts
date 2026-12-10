@@ -6,8 +6,8 @@
 /** Signed-out visitors to these sections go to /sign-in?next=<path>. */
 export const PROTECTED_PREFIXES = ["/library", "/workspace", "/receipts", "/account"] as const;
 
-/** Where a signed-in visitor lands when there is no usable `next`. */
-export const DEFAULT_SIGNED_IN_PATH = "/library";
+/** Where a signed-in visitor lands when there is no usable `next`: the home, inside the app shell. */
+export const DEFAULT_SIGNED_IN_PATH = "/";
 
 /** Request header proxy.ts sets to the current path and query, so server layouts can build `next`. */
 export const PATHNAME_HEADER = "x-sl-pathname";

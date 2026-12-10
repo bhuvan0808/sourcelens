@@ -1,46 +1,114 @@
+import { ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 
+import { BRAND_DESCRIPTION, SOURCE_CODE_URL } from "@/components/brand/brand";
+import { Logo } from "@/components/brand/logo";
 import { DocumentLink } from "@/components/shell/document-link";
 
-/** `Component`: /sign-in is loaded as a new document, so it gets its own policy (see DocumentLink). */
-const FOOTER_LINKS = [
-  { href: "/how-it-works", label: "How it works", Component: Link },
-  { href: "/privacy", label: "Privacy", Component: Link },
-  { href: "/sign-in", label: "Sign in", Component: DocumentLink },
-] as const;
+type FooterLink = {
+  href: string;
+  label: string;
+  /** "static": a prerendered page (next/link). "document": a page with a nonce policy, loaded as
+   *  a new document (DocumentLink), because the footer also sits on the static pages. */
+  kind: "static" | "document" | "external";
+};
 
-/** The midnight band at the foot of public pages. Paper text; focus rings switch to paper here. */
+const COLUMNS: ReadonlyArray<{ title: string; links: readonly FooterLink[] }> = [
+  {
+    title: "Tools",
+    links: [
+      { href: "/?tool=chat", label: "Chat with documents", kind: "document" },
+      { href: "/?tool=summary", label: "Summary", kind: "document" },
+      { href: "/?tool=flashcards", label: "Flashcards", kind: "document" },
+      { href: "/?tool=slides", label: "Slides", kind: "document" },
+      { href: "/?tool=writer", label: "AI Writer", kind: "document" },
+      { href: "/?tool=research", label: "Research", kind: "document" },
+    ],
+  },
+  {
+    title: "Sources",
+    links: [
+      { href: "/?new=1", label: "PDF and Office files", kind: "document" },
+      { href: "/?source=web", label: "Web pages", kind: "document" },
+      { href: "/?source=youtube", label: "YouTube videos", kind: "document" },
+      { href: "/?source=text", label: "Pasted text", kind: "document" },
+    ],
+  },
+  {
+    title: "Product",
+    links: [
+      { href: "/how-it-works", label: "How it works", kind: "static" },
+      { href: "/privacy", label: "Privacy", kind: "static" },
+      { href: "/library", label: "Library", kind: "document" },
+      { href: "/receipts", label: "Receipts", kind: "document" },
+    ],
+  },
+  {
+    title: "Project",
+    links: [{ href: SOURCE_CODE_URL, label: "Source code", kind: "external" }],
+  },
+];
+
+const LINK_CLASS =
+  "rounded-sm type-ui text-muted-foreground hover:text-foreground hover:underline hover:decoration-1 hover:underline-offset-3";
+
+function FooterAnchor({ link }: { link: FooterLink }) {
+  if (link.kind === "external") {
+    return (
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${LINK_CLASS} inline-flex items-center gap-1.5`}
+      >
+        {link.label}
+        <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
+    );
+  }
+  const Component = link.kind === "static" ? Link : DocumentLink;
+  return (
+    <Component href={link.href} className={LINK_CLASS}>
+      {link.label}
+    </Component>
+  );
+}
+
+/**
+ * The site footer (DESIGN.md section 7): on "/" below the fold, and on /how-it-works and /privacy.
+ * Never in the workspace. The logo, one sentence, four link columns, the copyright line. No
+ * ratings, no social icons: the only external link is the source code.
+ */
 export function SiteFooter() {
   return (
-    <footer className="bg-midnight text-paper">
-      <div className="mx-auto grid w-full max-w-page gap-10 px-gutter py-16 md:grid-cols-12">
-        <div className="md:col-span-7">
-          <p className="font-serif text-2xl leading-none font-medium tracking-[-0.01em]">
-            SourceLens
-          </p>
-          <p className="mt-4 max-w-measure type-reading text-paper/80">
-            Private document Q&amp;A. Every sentence of an answer is checked against its source
-            before you see it.
-          </p>
-          {/* IMPLEMENTATION.md 3.2, point 5: this line, word for word. */}
-          <p className="mt-6 max-w-measure type-ui-sm text-paper/80">
-            Built for the ViralLens take-home. Not an official ViralLens product.
-          </p>
+    <footer className="border-t border-border bg-background">
+      <div className="mx-auto grid w-full max-w-page gap-10 px-gutter py-12 md:grid-cols-12 md:py-16">
+        <div className="flex flex-col gap-4 md:col-span-4">
+          <DocumentLink href="/" className="w-fit rounded-md focus-ring">
+            <Logo height={28} />
+          </DocumentLink>
+          <p className="max-w-xs type-ui text-muted-foreground">{BRAND_DESCRIPTION}</p>
         </div>
-        <nav aria-label="Footer" className="md:col-span-4 md:col-start-9">
-          <ul className="flex flex-col gap-3 type-ui">
-            {FOOTER_LINKS.map(({ Component, ...link }) => (
-              <li key={link.href}>
-                <Component
-                  href={link.href}
-                  className="text-paper underline decoration-1 underline-offset-3 hover:decoration-2 focus-visible:outline-paper"
-                >
-                  {link.label}
-                </Component>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-4 md:col-span-8">
+          {COLUMNS.map((column) => (
+            <div key={column.title}>
+              <h2 className="type-label text-foreground">{column.title}</h2>
+              <ul className="mt-3 flex flex-col gap-2.5">
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <FooterAnchor link={link} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
+      </div>
+      <div className="border-t border-border">
+        <p className="mx-auto w-full max-w-page px-gutter py-5 type-ui-sm text-muted-foreground">
+          © 2026 SourceLens
+        </p>
       </div>
     </footer>
   );

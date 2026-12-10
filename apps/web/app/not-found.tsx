@@ -1,37 +1,42 @@
+import { HouseIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { PageContainer } from "@/components/common/page-header";
+import { LogoMark } from "@/components/brand/logo";
 import { DocumentLink } from "@/components/shell/document-link";
-import { Wordmark } from "@/components/shell/wordmark";
+import { MarketingHeader } from "@/components/shell/marketing-header";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Not found" };
 
+/**
+ * Prerendered, so it carries no nonce: links into the app are full page loads (DocumentLink).
+ */
 export default function NotFound() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-rule">
-        <div className="mx-auto flex h-14 w-full max-w-page items-center px-gutter">
-          <Wordmark href="/" />
-        </div>
-      </header>
-      <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-        <PageContainer className="py-16 md:py-24">
-          <p className="mb-4 type-label text-muted-foreground">404</p>
+      <MarketingHeader />
+      <main id="main" tabIndex={-1} className="flex flex-1 items-center focus:outline-none">
+        <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 px-gutter py-16 text-center">
+          <LogoMark height={40} title="" />
+          <p className="type-label text-muted-foreground">Error 404</p>
           <h1 className="type-display text-foreground">This page does not exist</h1>
-          <p className="mt-4 max-w-measure type-reading text-muted-foreground">
+          <p className="type-reading text-foreground-soft">
             The address may be mistyped, or the page was moved or deleted.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button nativeButton={false} render={<DocumentLink href="/library" />}>
-              Go to your library
+          <div className="mt-2 flex flex-wrap justify-center gap-3">
+            <Button nativeButton={false} render={<DocumentLink href="/" />}>
+              <HouseIcon aria-hidden="true" data-icon="inline-start" />
+              Go home
             </Button>
-            <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
-              Home page
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<DocumentLink href="/library" />}
+            >
+              Your library
             </Button>
           </div>
-        </PageContainer>
+        </div>
       </main>
     </div>
   );

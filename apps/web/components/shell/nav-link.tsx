@@ -12,8 +12,8 @@ export function isCurrentPath(pathname: string | null, href: string): boolean {
 }
 
 /**
- * A header navigation link. The current section gets `aria-current="page"`, ink text and a
- * 2 px indigo rule along the bottom of the bar.
+ * A text navigation link for a bar. The current section gets `aria-current="page"`, foreground
+ * text and a 2 px primary rule along the bottom. (The app shell's own links are sidebar items.)
  */
 export function NavLink({
   href,
