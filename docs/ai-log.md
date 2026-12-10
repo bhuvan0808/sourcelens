@@ -397,3 +397,9 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 - **What was wrong.** The AI ran `npm run check` after changing into the repository as `/c/Users/...`, which gave Node the working directory `c:\Users\...`. All 73 test files then failed at their first `describe` with "Cannot read properties of undefined (reading 'config')".
 - **How it was caught.** Every file failed at once, while the previous agent had run the same tree green; `process.cwd()` showed the lowercase drive letter.
 - **Fix.** Checks run from `C:/Users/...`, where all 1,128 tests passed. No code change. Why Vitest fails with the lowercase spelling was not investigated.
+
+## 2026-12-10 · The first retry schedule for YouTube imports was too short
+
+- **What was wrong.** To rescue YouTube imports from Gemini's "high demand" errors, the AI first wrote three attempts with pauses of 3 and 6 seconds, on the belief that the overload lasts only a moment.
+- **How it was caught.** A check of the import's transcription step with the real provider, before committing: all three attempts got a 503 within 17 seconds, while a single call a minute later succeeded. The overload comes in bursts.
+- **Fix.** Four attempts with pauses of 3, 8 and 15 seconds, while at least 45 seconds remain before the deadline. The next real check got a 503 on the first attempt and a transcript on the second (`ed1205d`).
