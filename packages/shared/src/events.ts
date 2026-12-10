@@ -1,7 +1,7 @@
 // Server-Sent Events emitted by POST /ask (docs/IMPLEMENTATION.md section 8.6).
 // The browser reads them with fetch + eventsource-parser; every event's `data` is one JSON object of this union.
 import { z } from "zod";
-import { Abstention, Answer, ErrorCode } from "./api.js";
+import { Abstention, Answer, ErrorCode, ModelProvider } from "./api.js";
 
 export const StepKey = z.enum(["plan", "search", "read", "write", "check", "recheck"]);
 export type StepKey = z.infer<typeof StepKey>;
@@ -20,6 +20,13 @@ export const StepCounts = z.object({
 });
 export type StepCounts = z.infer<typeof StepCounts>;
 
+/** Extra detail on a step: a switch to a fallback provider, or a wait before retrying. */
+export const StepDetail = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("fallback"), provider: ModelProvider }),
+  z.object({ kind: z.literal("waiting"), waitMs: z.number().int().nonnegative() }),
+]);
+export type StepDetail = z.infer<typeof StepDetail>;
+
 export const ServerEvent = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("run.started"),
@@ -30,8 +37,9 @@ export const ServerEvent = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("step"),
     key: StepKey,
-    status: z.enum(["started", "done", "skipped"]),
+    status: z.enum(["started", "done", "skipped", "waiting"]),
     counts: StepCounts.optional(),
+    detail: StepDetail.optional(),
   }),
   z.object({ type: z.literal("answer"), answer: Answer }),
   z.object({ type: z.literal("abstain"), abstention: Abstention }),

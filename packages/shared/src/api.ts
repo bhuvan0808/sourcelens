@@ -22,11 +22,16 @@ export const ErrorCode = z.enum([
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
+/** Why paid answering is paused (docs/DECISIONS.md 3.7). Set on 409 fallback_consent_required and 503 budget_reached. */
+export const PausedReason = z.enum(["daily_cap", "floor", "disabled", "user_quota"]);
+export type PausedReason = z.infer<typeof PausedReason>;
+
 export const ErrorBody = z.object({
   error: z.object({
     code: ErrorCode,
     message: z.string(),
     retryable: z.boolean(),
+    pausedReason: PausedReason.optional(),
   }),
 });
 export type ErrorBody = z.infer<typeof ErrorBody>;
@@ -54,6 +59,11 @@ export const Citation = z.object({
   page: z.number().int().positive(),
   /** The verified verbatim quote from the passage. Resolved from the database, never from model output alone. */
   quote: z.string(),
+  /** UTF-16 offsets of the quote in the passage text. */
+  start: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+  /** How the quote was matched to the passage (evidence module). */
+  matchKind: z.enum(["exact", "fuzzy", "unit"]),
   rects: z.array(Rect),
   /** Present on saved answers whose source changed after the answer was written. */
   stale: z
@@ -64,9 +74,9 @@ export type Citation = z.infer<typeof Citation>;
 
 export const Segment = z.object({
   text: z.string(),
-  /** Citation display numbers (`Citation.n`) supporting this segment. Empty only for connective text. */
-  citations: z.array(z.number().int().positive()),
-  verdict: z.enum(["supported", "not_factual"]),
+  /** Citation display numbers (`Citation.n`) supporting this segment. No citation, no sentence (invariant 7). */
+  citations: z.array(z.number().int().positive()).min(1),
+  verdict: z.literal("supported"),
 });
 export type Segment = z.infer<typeof Segment>;
 
@@ -76,11 +86,17 @@ export type ModelProvider = z.infer<typeof ModelProvider>;
 export const ModelRef = z.object({ provider: ModelProvider, model: z.string() });
 export type ModelRef = z.infer<typeof ModelRef>;
 
+/** Privacy class of the endpoint that served a call, weakest first: may_train, retained, safety_retention, zdr. */
+export const PrivacyClass = z.enum(["zdr", "safety_retention", "retained", "may_train"]);
+export type PrivacyClass = z.infer<typeof PrivacyClass>;
+
 export const Provenance = z.object({
   writer: ModelRef,
   judge: ModelRef,
   /** "fallback" when a free-tier provider wrote or checked the answer. */
   tier: z.enum(["primary", "fallback"]),
+  /** The weakest privacy class among the calls that wrote and checked the answer. */
+  privacy: PrivacyClass,
 });
 export type Provenance = z.infer<typeof Provenance>;
 
@@ -120,6 +136,7 @@ export const AbstainReason = z.enum([
   "refused",
   "documents_changed",
   "no_documents",
+  "not_verified",
 ]);
 export type AbstainReason = z.infer<typeof AbstainReason>;
 
@@ -153,6 +170,10 @@ export const Coverage = z.object({
   lowConfidenceTablePages: z.array(z.number().int().positive()),
   scannedPages: z.array(z.number().int().positive()),
   emptyPages: z.array(z.number().int().positive()),
+  /** Pages whose text reads like instructions to an AI (user need 5). Computed by code at ingest. */
+  instructionPages: z.array(z.number().int().positive()),
+  /** Passages indexed for keyword search only (no embedding). */
+  keywordOnlyPassages: z.number().int().nonnegative(),
 });
 export type Coverage = z.infer<typeof Coverage>;
 
@@ -160,6 +181,8 @@ export const IngestProgress = z.object({
   stage: z.enum(["validate", "parse", "chunk", "embed", "publish", "brief"]),
   pagesDone: z.number().int().nonnegative(),
   pagesTotal: z.number().int().nonnegative().nullable(),
+  waitingUntil: z.iso.datetime().nullable(),
+  waitReason: z.enum(["embedding_quota", "daily_pages", "queue"]).nullable(),
 });
 export type IngestProgress = z.infer<typeof IngestProgress>;
 
@@ -209,7 +232,8 @@ export const Brief = z.object({
   keyFacts: z.array(CitedStatement),
   suggestedQuestions: z.array(z.string()),
   flags: z.array(BriefFlag),
-  provenance: ModelRef.nullable(),
+  /** Writer and judge of the brief; null until it is written. */
+  provenance: Provenance.nullable(),
 });
 export type Brief = z.infer<typeof Brief>;
 
@@ -294,6 +318,8 @@ export const ReceiptCounts = z.object({
   passages: z.number().int().nonnegative(),
   savedAnswers: z.number().int().nonnegative(),
   conversations: z.number().int().nonnegative(),
+  /** Companies that received excerpts of the document (DECISIONS 8.11). */
+  recipients: z.array(z.object({ provider: ModelProvider, upstream: z.string().nullable() })),
 });
 export type ReceiptCounts = z.infer<typeof ReceiptCounts>;
 
@@ -319,7 +345,19 @@ export const Usage = z.object({
   documentsLimit: z.number().int().nonnegative(),
   storageBytes: z.number().int().nonnegative(),
   storageLimit: z.number().int().nonnegative(),
-  budget: z.object({ state: BudgetState, fallbackAllowed: z.boolean() }),
+  paidQuestionsUsed: z.number().int().nonnegative(),
+  paidQuestionsLimit: z.number().int().nonnegative(),
+  freeAnswersUsed: z.number().int().nonnegative(),
+  freeAnswersLimit: z.number().int().nonnegative(),
+  pagesIngestedToday: z.number().int().nonnegative(),
+  pagesPerDayLimit: z.number().int().nonnegative(),
+  briefsUsed: z.number().int().nonnegative(),
+  briefsLimit: z.number().int().nonnegative(),
+  budget: z.object({
+    state: BudgetState,
+    fallbackAllowed: z.boolean(),
+    pausedReason: PausedReason.nullable(),
+  }),
   uploadsPaused: z.boolean(),
 });
 export type Usage = z.infer<typeof Usage>;
@@ -327,10 +365,30 @@ export type Usage = z.infer<typeof Usage>;
 export const Settings = z.object({
   /** The user agreed that free fallback models, whose providers may keep or review content, can answer. */
   allowFreeFallback: z.boolean(),
+  consentVersion: z.string().nullable(),
+  consentAt: z.iso.datetime().nullable(),
+  /** Read-only: the base consent version the server renders now. */
+  currentConsentVersion: z.string(),
+  allowGeminiFree: z.boolean(),
+  geminiConsentAt: z.iso.datetime().nullable(),
+  /** Read-only: Gemini's free tier is offered in the caller's country. */
+  geminiAvailable: z.boolean(),
 });
 export type Settings = z.infer<typeof Settings>;
 
-export const UpdateSettingsRequest = Settings;
+/**
+ * PATCH /settings. `consentVersion` and `ageConfirmed` are needed only when base consent is being
+ * given or renewed (the stored consent is missing, has no age confirmation, or is for an older
+ * text); while it is current they are ignored and its date does not change.
+ * `geminiConsentVersion` is needed only when Gemini goes from off to on.
+ */
+export const UpdateSettingsRequest = z.object({
+  allowFreeFallback: z.boolean(),
+  consentVersion: z.string().max(100).optional(),
+  ageConfirmed: z.boolean().optional(),
+  allowGeminiFree: z.boolean().optional(),
+  geminiConsentVersion: z.string().max(100).optional(),
+});
 export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequest>;
 
 export const DeleteAccountRequest = z.object({ confirm: z.literal("delete my account") });
