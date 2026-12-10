@@ -220,7 +220,8 @@ This replaces guide 11.2 and the "AI provider" bullet of 11.3, and it is the sou
 | OpenRouter, key A | Questions, recent turns, selected passages, draft sentences for the judge | No prompt logging (off by default), no training, CSAM screening in flight. Upstreams: OpenAI (Safety Retention) or Azure (zero retention) for Luna; Google Vertex for Hydrogen and Flash-Lite (Safety Retention: flagged prompts kept up to 90 days); Google Vertex for Haiku (zero retention) | Text an upstream kept under Safety Retention |
 | OpenRouter `:free`, key B (consent or samples) | The same | Muse Ember on Google Vertex, Safety Retention | The same |
 | Groq (consent or samples) | Questions, recent turns (consent only), trimmed passages, drafts | No training; logs kept up to 30 days for reliability or abuse unless ZDR is on | Those logs |
-| Google Gemini API free tier (Gemini consent) | Questions and excerpts | Used to improve Google's products; human reviewers may read it; abuse-monitoring logs kept 55 days | Everything sent: Google's licence to use it survives deletion |
+| Google Gemini API free tier (Gemini consent) | Questions and excerpts; the link of a YouTube video the user adds, to transcribe it (YouTube import, only with Gemini consent and in a country where the free tier is offered) | Used to improve Google's products; human reviewers may read it; abuse-monitoring logs kept 55 days | Everything sent: Google's licence to use it survives deletion |
+| The site of a web page the user adds | A `GET` from our server, and one more per redirect (user agent `SourceLensBot/1.0`), to public addresses only (`apps/api/src/imports/safe-fetch.ts`); no document text, no cookies, no user identifiers | The site's own terms | Its own access logs of that request |
 | Google (OAuth) | Sign-in only | | |
 
 Each deletion receipt names the recipients of that document (8.11). Copies users downloaded are outside our reach. If the project ever moves to Supabase Pro, backups keep purged rows for up to 7 days, and this table must say so.
@@ -278,16 +279,16 @@ Never send `temperature`, `topP` or `seed`, to any provider. Luna's and Haiku's 
 |---|---|---|---|---|---|
 | `or-planner` | `reasoning: { effort: "none" }` | 400 | 4,000 | none | none |
 | `or-writer`, `or-writer-fb1` | `effort: "low"` | 2,500 | 12,000 | 6,000 | 128 |
-| `or-judge` | `effort: "low"` (Hydrogen rejects `none`) | 2,000 | 8,000 | none | none |
+| `or-judge` | `effort: "low"` (Hydrogen rejects `none`) | 3,000 judge, 2,000 brief judge (judge raised from 2,000 on 10 December 2026: a 15-sentence tool batch was cut off) | 8,000 | none | none |
 | `or-judge-fb1` | `effort: "minimal"` (OpenRouter lists only `none` and `minimal` for Flash-Lite) | 1,200 | 8,000 | none | none |
 | `or-judge-economy` | `effort: "low"` | 1,200 | 8,000 | none | none |
 | `or-brief` | `effort: "low"` | 3,000 | 12,000 | 10,000 | 128 |
-| `or-free` | `effort: "low"` (the default is `max`) | 2,500 writer, 1,500 judge | 12,000 | 6,000 | 64 |
+| `or-free` | `effort: "low"` (the default is `max`) | 4,000 writer (raised from 2,500: a summary draft was cut off), 1,500 judge | 12,000 | 6,000 | 64 |
 | `gemini-a`, `gemini-b` | `thinkingConfig: { thinkingLevel: "low", includeThoughts: false }` | 4,096 writer, 1,500 judge | 12,000 | 6,000 | 64 |
 | `groq-planner` | `reasoningEffort: "low"` | 600 | 2,000 | none | none |
 | `groq-writer` | `reasoningEffort: "low"` | 2,000 | 5,000 (input plus max at most 7,500) | 3,500 | 64 |
-| `groq-judge` | `reasoningEffort: "low"`, `reasoningFormat: "hidden"` | 1,200 | 5,000 | none | none |
-| `groq-judge-alt` | `reasoningEffort: "low"` | 1,200 | 5,000 | none | none |
+| `groq-judge` | `reasoningEffort: "low"`, `reasoningFormat: "hidden"` | 2,000 (raised from 1,200: a 15-sentence tool batch used all of it; input plus max stays under 7,500) | 5,000 | none | none |
+| `groq-judge-alt` | `reasoningEffort: "low"` | 2,000 | 5,000 | none | none |
 
 Token estimates use characters ÷ 4, or characters ÷ 3.5 for Groq so the 8K TPM cap is respected.
 
@@ -451,7 +452,7 @@ Per-minute limits are not reserved; their 429s are classified as `wait`.
 | Sample documents | A banner: "Sample documents are public. When the paid quota is used up, questions about them may go to free AI providers that can keep or review the text. Do not type personal details here." |
 | Gemini not offered (country not on the allow-list, or unknown) | The Gemini toggle is not shown; the dialog says Google's free tier is not offered in the user's region |
 
-**Consent text.** Shared exports the text and its version. Every provider that can receive data is always named, with its current retention. The base version is `2026-12-10.groq-30d`, or `2026-12-10.groq-zdr` when `GROQ_ZDR_CONFIRMED=true`, so flipping that flag asks everyone again. The Gemini part has its own version, `GEMINI_CONSENT_VERSION = "2026-12-10"`.
+**Consent text.** Shared exports the text and its version. Every provider that can receive data is always named, with its current retention. The base version is `2026-12-10.groq-30d`, or `2026-12-10.groq-zdr` when `GROQ_ZDR_CONFIRMED=true`, so flipping that flag asks everyone again. The Gemini part has its own version, `GEMINI_CONSENT_VERSION = "2026-12-10.youtube"`: it was `"2026-12-10"` until its text gained the sentence about YouTube links (the YouTube import sends the video's link to Gemini's free tier for the transcript), and the bump asks everyone who allowed the earlier text again.
 
 > **Use free AI providers when the paid quota runs out?**
 > SourceLens normally sends your question, recent turns of the conversation and the passages used to answer it, through OpenRouter, only to providers that do not train on them. Some may keep text to check for abuse; Google keeps text its safety checks flag for up to 90 days. When the paid quota is used up, SourceLens can use free providers instead:
@@ -462,7 +463,7 @@ Per-minute limits are not reserved; their 429s are classified as `wait`.
 > **[Allow these providers]** **[Not now]**
 >
 > **Also allow Google Gemini (free tier)?** *(Shown only where Gemini is offered.)*
-> Your question and the document excerpts used to answer it are sent to Google. Google may use them to improve its products, and human reviewers may read them. Google asks that sensitive, confidential or personal information not be sent to its free tier, so do not allow this for such documents. Deleting a document in SourceLens does not delete what Google already received.
+> Your question and the document excerpts used to answer it are sent to Google. With this permission, Google Gemini's free tier may also receive the links of YouTube videos you add, to transcribe them. Google may use what it receives to improve its products, and human reviewers may read it. Google asks that sensitive, confidential or personal information not be sent to its free tier, so do not allow this for such documents. Deleting a document in SourceLens does not delete what Google already received.
 > ☐ Allow Google Gemini (free tier).
 >
 > Every answer shows which provider wrote and checked it. You can turn these off at any time in Settings.
@@ -1484,7 +1485,7 @@ These are unchanged from the guide: 400, 401, 404 (not yours), 409 (busy, or `fa
 | `Usage` | Add `paidQuestionsUsed`, `paidQuestionsLimit`, `freeAnswersUsed`, `freeAnswersLimit`, `pagesIngestedToday`, `pagesPerDayLimit`, `briefsUsed`, `briefsLimit`. `budget` gains `pausedReason` (nullable). |
 | `Settings` | Add `consentVersion: string \| null`, `consentAt: iso datetime \| null`, `currentConsentVersion: string` (read-only: the base version the server renders now), `allowGeminiFree: boolean`, `geminiConsentAt: iso datetime \| null`, `geminiAvailable: boolean` (read-only). |
 | `UpdateSettingsRequest` | `{ allowFreeFallback: boolean, consentVersion?: string, ageConfirmed?: boolean, allowGeminiFree?: boolean, geminiConsentVersion?: string }` |
-| `limits.ts` | `PLAN_LIMITS` as in 7.4 (`maxFileBytes` 50,000,000 / 20,000,000; `maxDocuments` 10 / 3; `questionsPerDay` 30 / 15; add `pagesPerDay` 1,000 / 300, `paidQuestionsPerDay` 10 / 3, `freeAnswersPerDay` 10 / 5, `briefsPerDay` 5 / 1). Add `MAX_MODEL_CALLS = 8`, the consent texts and versions of 3.7 (`"2026-12-10.groq-30d"`, `"2026-12-10.groq-zdr"`, `GEMINI_CONSENT_VERSION = "2026-12-10"`) and `EMBEDDING_MODEL_ID = "workers-ai:@cf/baai/bge-small-en-v1.5:cls"`. `ANSWER_DEADLINE_MS` stays 45,000. |
+| `limits.ts` | `PLAN_LIMITS` as in 7.4 (`maxFileBytes` 50,000,000 / 20,000,000; `maxDocuments` 10 / 3; `questionsPerDay` 30 / 15; add `pagesPerDay` 1,000 / 300, `paidQuestionsPerDay` 10 / 3, `freeAnswersPerDay` 10 / 5, `briefsPerDay` 5 / 1). Add `MAX_MODEL_CALLS = 8`, the consent texts and versions of 3.7 (`"2026-12-10.groq-30d"`, `"2026-12-10.groq-zdr"`, `GEMINI_CONSENT_VERSION = "2026-12-10.youtube"`, formerly `"2026-12-10"`) and `EMBEDDING_MODEL_ID = "workers-ai:@cf/baai/bge-small-en-v1.5:cls"`. `ANSWER_DEADLINE_MS` stays 45,000. |
 
 ## 10. Abuse and budget controls
 
