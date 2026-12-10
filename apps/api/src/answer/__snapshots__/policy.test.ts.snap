@@ -1,0 +1,43 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`answer graph shape > has the documented nodes and edges 1`] = `
+"%%{init: {'flowchart': {'curve': 'linear'}}}%%
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	guard(guard)
+	plan(plan)
+	retrieve(retrieve)
+	select(select)
+	write(write)
+	check(check)
+	judge(judge)
+	decide(decide)
+	recheck(recheck)
+	reveal(reveal)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> guard;
+	reveal --> __end__;
+	guard -.-> plan;
+	guard -.-> reveal;
+	plan -.-> retrieve;
+	plan -.-> reveal;
+	retrieve -.-> select;
+	retrieve -.-> reveal;
+	select -.-> write;
+	select -.-> reveal;
+	write -.-> check;
+	write -.-> reveal;
+	check -.-> judge;
+	check -.-> reveal;
+	judge -.-> decide;
+	judge -.-> reveal;
+	decide -.-> retrieve;
+	decide -.-> recheck;
+	decide -.-> reveal;
+	recheck -.-> retrieve;
+	recheck -.-> reveal;
+	classDef default fill:#f2f0ff,line-height:1.2;
+	classDef first fill-opacity:0;
+	classDef last fill:#bfb6fc;
+"
+`;
