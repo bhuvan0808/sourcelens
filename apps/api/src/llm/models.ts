@@ -175,7 +175,10 @@ export function buildSlots(cfg: LlmConfig): SlotSpec[] {
       id: "or-judge",
       model: m.orJudge,
       roles: ["judge", "brief_judge"],
-      maxOut: { judge: 2_000, brief_judge: 2_000 },
+      // judge 3,000: a document tool sends up to 18 sentences in one batch, and with reasoning
+      // "low" the default judge spent 1,000 to 1,500 tokens thinking; at 2,000 a 15-sentence
+      // summary batch was cut off (invalid_output, 2,000 tokens billed, the fallback judge ran).
+      maxOut: { judge: 3_000, brief_judge: 2_000 },
       maxIn: 8_000,
       evidence: 0,
       enumIds: 0,
@@ -221,7 +224,10 @@ export function buildSlots(cfg: LlmConfig): SlotSpec[] {
       tier: "free",
       privacy: "safety_retention",
       roles: ["writer", "judge"],
-      maxOutputTokens: { writer: 2_500, judge: 1_500 },
+      // writer 4,000 (as the Gemini slots): a document tool's draft runs to 16 to 18 sentences
+      // with quotes, and at 2,500 a real summary draft was cut off (invalid_output). Free model,
+      // so no cost; about 12 s at the speed seen, inside the writer's 25 s attempt cap.
+      maxOutputTokens: { writer: 4_000, judge: 1_500 },
       maxInputTokens: 12_000,
       evidenceTokens: 6_000,
       maxEnumIds: 64,
@@ -263,8 +269,10 @@ export function buildSlots(cfg: LlmConfig): SlotSpec[] {
     },
     groq("groq-planner", m.groqPlanner, ["planner"], { planner: 600 }, 2_000, 0, 0, false),
     groq("groq-writer", m.groqWriter, ["writer"], { writer: 2_000 }, 5_000, 3_500, 64, false),
-    groq("groq-judge", m.groqJudge, ["judge"], { judge: 1_200 }, 5_000, 0, 0, true),
-    groq("groq-judge-alt", m.groqJudgeAlt, ["judge"], { judge: 1_200 }, 5_000, 0, 0, false),
+    // judge 2,000: a 15-sentence tool batch used the whole 1,200 (reasoning counts as output);
+    // 5,000 in + 2,000 out stays under Groq's 7,500-token request ceiling.
+    groq("groq-judge", m.groqJudge, ["judge"], { judge: 2_000 }, 5_000, 0, 0, true),
+    groq("groq-judge-alt", m.groqJudgeAlt, ["judge"], { judge: 2_000 }, 5_000, 0, 0, false),
   ];
   for (const s of slots) if (s.provider === "groq") s.privacy = groqPrivacy;
   return slots;
