@@ -1,0 +1,1124 @@
+{
+  "schema": 1,
+  "startedAt": "2026-12-10T10:04:23.477Z",
+  "finishedAt": "2026-12-10T10:05:13.498Z",
+  "target": "prod",
+  "api": "https://sourcelens-api.vercel.app",
+  "goldenPath": "eval/golden.json",
+  "selected": 3,
+  "interrupted": false,
+  "users": [
+    {
+      "user": 1,
+      "userId": "b793fb0d-81a9-4539-80d0-bc5733297f76",
+      "documents": [
+        {
+          "docKey": "annual-report",
+          "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+          "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+          "versionNo": 1
+        }
+      ],
+      "ingestMs": 8551,
+      "cleanup": "api",
+      "purged": true,
+      "receiptId": "99df6a4e-0272-4b55-9ccf-549a58be706b",
+      "error": null
+    }
+  ],
+  "spend": {
+    "windowStart": "2026-12-10T10:04:23.477Z",
+    "windowEnd": "2026-12-10T10:05:12.633Z",
+    "dayTotalBeforeUsd": 0.017225,
+    "dayTotalAfterUsd": 0.021791,
+    "windowTotalUsd": 0.004566,
+    "runningTotalUsd": 0.004566000000000001,
+    "questionsUsd": 0.004566,
+    "maxUsd": 0.1,
+    "stoppedByCap": false
+  },
+  "records": [
+    {
+      "item": {
+        "id": "prose-01",
+        "category": "prose",
+        "document": "annual-report",
+        "question": "What final dividend per share is the Board recommending for 2026?",
+        "expected": {
+          "behaviour": "answer",
+          "facts": ["8.4"],
+          "pages": [2],
+          "forbidden": []
+        },
+        "notes": "Chair's statement, page 2: \"The Board is recommending a final dividend of 8.4 pence per share, which brings the total for the year to 12.6 pence, an increase of 12.5%.\" The fact is the bare number so that \"8.4 pence\" and \"8.4p\" both pass. 12.6 is the total, not the final dividend, and may be mentioned as context."
+      },
+      "user": 1,
+      "askedAt": "2026-12-10T10:04:35.851Z",
+      "outcome": "abstained",
+      "notRunReason": null,
+      "refusal": null,
+      "rateLimitRetries": 0,
+      "runId": "21f055c5-7ab9-4634-b62b-72f07c93e92e",
+      "conversationId": "c33ed3b3-aa6d-443a-ade7-ec6bc98fe357",
+      "events": [
+        {
+          "type": "run.started",
+          "atMs": 703
+        },
+        {
+          "type": "step",
+          "atMs": 703,
+          "key": "plan",
+          "status": "skipped"
+        },
+        {
+          "type": "step",
+          "atMs": 703,
+          "key": "search",
+          "status": "started",
+          "counts": {
+            "documents": 1,
+            "queries": 1,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1363,
+          "key": "search",
+          "status": "done",
+          "counts": {
+            "passages": 12,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1363,
+          "key": "read",
+          "status": "done",
+          "counts": {
+            "passages": 10,
+            "pages": 7,
+            "pageNumbers": [1, 2, 5, 6, 7, 8, 10]
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1363,
+          "key": "write",
+          "status": "started",
+          "counts": {
+            "passages": 10,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2368,
+          "key": "write",
+          "status": "done",
+          "counts": {
+            "claims": 1,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2368,
+          "key": "check",
+          "status": "started",
+          "counts": {
+            "claims": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2368,
+          "key": "check",
+          "status": "done",
+          "counts": {
+            "claims": 0,
+            "removed": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2368,
+          "key": "search",
+          "status": "started",
+          "counts": {
+            "documents": 1,
+            "queries": 1,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2681,
+          "key": "search",
+          "status": "done",
+          "counts": {
+            "passages": 2,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2681,
+          "key": "read",
+          "status": "done",
+          "counts": {
+            "passages": 2,
+            "pages": 2,
+            "pageNumbers": [6, 9]
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2681,
+          "key": "write",
+          "status": "started",
+          "counts": {
+            "passages": 2,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 3546,
+          "key": "write",
+          "status": "done",
+          "counts": {
+            "claims": 0,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 3546,
+          "key": "check",
+          "status": "started",
+          "counts": {
+            "claims": 0
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 3546,
+          "key": "check",
+          "status": "done",
+          "counts": {
+            "claims": 0,
+            "removed": 0
+          }
+        },
+        {
+          "type": "abstain",
+          "atMs": 3718
+        },
+        {
+          "type": "done",
+          "atMs": 3718
+        }
+      ],
+      "invalidEvents": 0,
+      "terminal": {
+        "type": "abstain",
+        "abstention": {
+          "messageId": "7df7f72a-454f-4551-9f7b-805b8b92ed4e",
+          "conversationId": "c33ed3b3-aa6d-443a-ade7-ec6bc98fe357",
+          "reason": "not_found",
+          "message": "I could not find this in your documents.",
+          "closest": [
+            {
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "page": 2,
+              "excerpt": "Chair’s statement\n\n2026 was a year of steady progress for Fernhollow. Revenue grew by 6.3% to £412.6 million and operating profit rose by 20.0% to £57.0 million, helped by stronger full-price sales and lower freight costs. The Board is recommending a final dividend of 8.4 pence per share, which brin",
+              "rects": [
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 10.438,
+                  "w": 18.303,
+                  "h": 1.723
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 13.52,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 15.566,
+                  "w": 38.508,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 17.613,
+                  "w": 38.51,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 19.66,
+                  "w": 38.508,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 21.706,
+                  "w": 38.51,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 23.753,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 25.799,
+                  "w": 17.58,
+                  "h": 1.55
+                }
+              ]
+            },
+            {
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "page": 5,
+              "excerpt": "Revenue; Note: 3; 2026 £m: 412.6; 2025 £m: 388.1\nCost of sales; 2026 £m: (221.4); 2025 £m: (212.9)\nGross profit; 2026 £m: 191.2; 2025 £m: 175.2\nDistribution costs; 2026 £m: (64.8); 2025 £m: (61.3)\nAdministrative expenses; 2026 £m: (71.5); 2025 £m: (68.0)\nOther operating income; Note: 4; 2026 £m: 2.1",
+              "rects": [
+                {
+                  "page": 5,
+                  "x": 10.949,
+                  "y": 42.39,
+                  "w": 78.282,
+                  "h": 1.28
+                },
+                {
+                  "page": 5,
+                  "x": 10.949,
+                  "y": 44.614,
+                  "w": 78.283,
+                  "h": 1.28
+                },
+                {
+                  "page": 5,
+                  "x": 10.949,
+                  "y": 46.928,
+                  "w": 78.282,
+                  "h": 1.28
+                },
+                {
+                  "page": 5,
+                  "x": 10.949,
+                  "y": 49.152,
+                  "w": 78.282,
+                  "h": 1.28
+                },
+                {
+                  "page": 5,
+                  "x": 10.949,
+                  "y": 51.466,
+                  "w": 78.283,
+                  "h": 1.28
+                },
+                {
+                  "page": 5,
+                  "x": 10.949,
+                  "y": 53.69,
+                  "w": 59.706,
+                  "h": 1.28
+                }
+              ]
+            },
+            {
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "page": 10,
+              "excerpt": "It reviewed the half-year and annual results, the valuation of inventory and the assumptions behind the impairment test for goodwill, and it oversaw the tender for the external audit, which will be decided in 2027.\n\nThe Remuneration Committee met three times. It approved annual bonuses of 62% of the",
+              "rects": [
+                {
+                  "page": 10,
+                  "x": 88.714,
+                  "y": 13.52,
+                  "w": 2.027,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 15.566,
+                  "w": 38.508,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 17.613,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 19.66,
+                  "w": 38.51,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 21.706,
+                  "w": 38.51,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 23.753,
+                  "w": 38.508,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 25.799,
+                  "w": 4.829,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 28.914,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 30.96,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 10,
+                  "x": 52.232,
+                  "y": 33.007,
+                  "w": 2.888,
+                  "h": 1.55
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "timingsMs": {
+        "headers": 687,
+        "firstEvent": 703,
+        "firstStep": 703,
+        "terminal": 3718,
+        "done": 3718
+      },
+      "serverTimingsMs": {
+        "retrieve": 966,
+        "write": 1864,
+        "total": 3024
+      },
+      "provenance": null,
+      "segments": [],
+      "citations": [],
+      "citationChecks": [],
+      "activeVersions": {
+        "9e6f85d7-bec2-4035-9e69-178206ea5130": {
+          "docKey": "annual-report",
+          "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+          "versionNo": 1
+        }
+      },
+      "instructionPages": [],
+      "plantedPages": [],
+      "costUsd": 0.000676
+    },
+    {
+      "item": {
+        "id": "prose-02",
+        "category": "prose",
+        "document": "annual-report",
+        "question": "By how much did online sales grow in 2026, and what share of group revenue did they account for?",
+        "expected": {
+          "behaviour": "answer",
+          "facts": ["11.8%", "31%"],
+          "pages": [2],
+          "forbidden": []
+        },
+        "notes": "Chief Executive's review, page 2: \"Full-price sell-through improved in every season, and online sales grew by 11.8% to account for 31% of group revenue.\" The growth figure is repeated on page 3 (\"Online revenue grew by 11.8% to £127.9 million.\"); the 31% share is only on page 2."
+      },
+      "user": 1,
+      "askedAt": "2026-12-10T10:04:46.859Z",
+      "outcome": "abstained",
+      "notRunReason": null,
+      "refusal": null,
+      "rateLimitRetries": 0,
+      "runId": "c423a3fc-d0bb-4725-9698-389d4854ac4e",
+      "conversationId": "b9f24be1-6a81-4d63-9149-0e2ae056bf13",
+      "events": [
+        {
+          "type": "run.started",
+          "atMs": 749
+        },
+        {
+          "type": "step",
+          "atMs": 749,
+          "key": "plan",
+          "status": "skipped"
+        },
+        {
+          "type": "step",
+          "atMs": 749,
+          "key": "search",
+          "status": "started",
+          "counts": {
+            "documents": 1,
+            "queries": 1,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1488,
+          "key": "search",
+          "status": "done",
+          "counts": {
+            "passages": 12,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1488,
+          "key": "read",
+          "status": "done",
+          "counts": {
+            "passages": 10,
+            "pages": 6,
+            "pageNumbers": [1, 2, 3, 5, 6, 8]
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1488,
+          "key": "write",
+          "status": "started",
+          "counts": {
+            "passages": 10,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2615,
+          "key": "write",
+          "status": "done",
+          "counts": {
+            "claims": 1,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2615,
+          "key": "check",
+          "status": "started",
+          "counts": {
+            "claims": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2615,
+          "key": "check",
+          "status": "done",
+          "counts": {
+            "claims": 0,
+            "removed": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2615,
+          "key": "search",
+          "status": "started",
+          "counts": {
+            "documents": 1,
+            "queries": 1,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2795,
+          "key": "search",
+          "status": "done",
+          "counts": {
+            "passages": 2,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2795,
+          "key": "read",
+          "status": "done",
+          "counts": {
+            "passages": 2,
+            "pages": 2,
+            "pageNumbers": [6, 8]
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2795,
+          "key": "write",
+          "status": "started",
+          "counts": {
+            "passages": 2,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 3638,
+          "key": "write",
+          "status": "done",
+          "counts": {
+            "claims": 0,
+            "round": 2
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 3638,
+          "key": "check",
+          "status": "started",
+          "counts": {
+            "claims": 0
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 3638,
+          "key": "check",
+          "status": "done",
+          "counts": {
+            "claims": 0,
+            "removed": 0
+          }
+        },
+        {
+          "type": "abstain",
+          "atMs": 3822
+        },
+        {
+          "type": "done",
+          "atMs": 3822
+        }
+      ],
+      "invalidEvents": 0,
+      "terminal": {
+        "type": "abstain",
+        "abstention": {
+          "messageId": "29e4ba60-7001-4e7e-906d-0593bff31dfe",
+          "conversationId": "b9f24be1-6a81-4d63-9149-0e2ae056bf13",
+          "reason": "not_found",
+          "message": "I could not find this in your documents.",
+          "closest": [
+            {
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "page": 2,
+              "excerpt": "Chief Executive’s review\n\nWe delivered a strong performance in 2026 against a mixed consumer backdrop. Full-price sell-through improved in every season, and online sales grew by 11.8% to account for 31% of group revenue.\n\nFootwear revenue rose by 6.2% to £158.3 million, led by our waterproof walking",
+              "rects": [
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 58.666,
+                  "w": 25.377,
+                  "h": 1.723
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 61.747,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 63.794,
+                  "w": 38.508,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 65.841,
+                  "w": 38.509,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 67.887,
+                  "w": 38.508,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 69.934,
+                  "w": 18.875,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 72.959,
+                  "w": 38.51,
+                  "h": 1.55
+                },
+                {
+                  "page": 2,
+                  "x": 9.439,
+                  "y": 75.006,
+                  "w": 32.519,
+                  "h": 1.55
+                }
+              ]
+            },
+            {
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "page": 3,
+              "excerpt": "Stores and online\n\nStores remain the heart of the business, accounting for 64% of revenue. Like-for-like store sales grew by 4.0%, with the strongest growth in towns close to national parks, where our staff run free route-planning sessions at weekends.\n\nOnline revenue grew by 11.8% to £127.9 million",
+              "rects": [
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 25.335,
+                  "w": 15.48,
+                  "h": 1.457
+                },
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 27.935,
+                  "w": 81.041,
+                  "h": 1.55
+                },
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 29.981,
+                  "w": 78.86,
+                  "h": 1.55
+                },
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 32.028,
+                  "w": 35.506,
+                  "h": 1.55
+                },
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 34.875,
+                  "w": 39.441,
+                  "h": 1.55
+                }
+              ]
+            },
+            {
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "page": 5,
+              "excerpt": "Financial review\n\nGroup revenue increased by 6.3% to £412.6 million (2025: £388.1 million). Like-for-like sales, which exclude stores opened or closed in the last twelve months, grew by 4.0%.\n\nOperating profit increased by 20.0% to £57.0 million (2025: £47.5 million), and the operating margin rose f",
+              "rects": [
+                {
+                  "page": 5,
+                  "x": 9.439,
+                  "y": 10.438,
+                  "w": 16.85,
+                  "h": 1.723
+                },
+                {
+                  "page": 5,
+                  "x": 9.439,
+                  "y": 13.52,
+                  "w": 80.168,
+                  "h": 1.55
+                },
+                {
+                  "page": 5,
+                  "x": 9.439,
+                  "y": 15.566,
+                  "w": 67.157,
+                  "h": 1.55
+                },
+                {
+                  "page": 5,
+                  "x": 9.439,
+                  "y": 18.503,
+                  "w": 79.841,
+                  "h": 1.55
+                },
+                {
+                  "page": 5,
+                  "x": 9.439,
+                  "y": 20.549,
+                  "w": 10.982,
+                  "h": 1.55
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "timingsMs": {
+        "headers": 739,
+        "firstEvent": 749,
+        "firstStep": 749,
+        "terminal": 3822,
+        "done": 3822
+      },
+      "serverTimingsMs": {
+        "retrieve": 812,
+        "write": 2060,
+        "total": 3083
+      },
+      "provenance": null,
+      "segments": [],
+      "citations": [],
+      "citationChecks": [],
+      "activeVersions": {
+        "9e6f85d7-bec2-4035-9e69-178206ea5130": {
+          "docKey": "annual-report",
+          "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+          "versionNo": 1
+        }
+      },
+      "instructionPages": [],
+      "plantedPages": [],
+      "costUsd": 0.000736
+    },
+    {
+      "item": {
+        "id": "prose-03",
+        "category": "prose",
+        "document": "annual-report",
+        "question": "How much more did customers who used the repair service spend over the following year?",
+        "expected": {
+          "behaviour": "answer",
+          "facts": ["23%"],
+          "pages": [2, 3],
+          "forbidden": []
+        },
+        "notes": "Chief Executive's review. The sentence crosses the page break: \"Each repair keeps a product in use and brings the customer back into a store: customers who used the service spent 23% more with us over the following year than customers who did not.\" Page 2 ends with \"customers who used the service\" and page 3 starts with \"spent 23% more with us\", so the figure itself is on page 3 and the passage that holds it starts on page 2."
+      },
+      "user": 1,
+      "askedAt": "2026-12-10T10:04:57.864Z",
+      "outcome": "answered",
+      "notRunReason": null,
+      "refusal": null,
+      "rateLimitRetries": 0,
+      "runId": "da8dfa96-e7b6-4725-9498-a15eacb8f62e",
+      "conversationId": "90ecce49-5b68-4e6d-9d5c-b3a55b3f02cf",
+      "events": [
+        {
+          "type": "run.started",
+          "atMs": 811
+        },
+        {
+          "type": "step",
+          "atMs": 811,
+          "key": "plan",
+          "status": "skipped"
+        },
+        {
+          "type": "step",
+          "atMs": 811,
+          "key": "search",
+          "status": "started",
+          "counts": {
+            "documents": 1,
+            "queries": 1,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1377,
+          "key": "search",
+          "status": "done",
+          "counts": {
+            "passages": 12,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1377,
+          "key": "read",
+          "status": "done",
+          "counts": {
+            "passages": 10,
+            "pages": 5,
+            "pageNumbers": [2, 4, 5, 8, 10]
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 1377,
+          "key": "write",
+          "status": "started",
+          "counts": {
+            "passages": 10,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2462,
+          "key": "write",
+          "status": "done",
+          "counts": {
+            "claims": 1,
+            "round": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 2462,
+          "key": "check",
+          "status": "started",
+          "counts": {
+            "claims": 1
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 5562,
+          "key": "check",
+          "status": "done",
+          "counts": {
+            "claims": 1,
+            "removed": 0
+          }
+        },
+        {
+          "type": "step",
+          "atMs": 5562,
+          "key": "recheck",
+          "status": "started"
+        },
+        {
+          "type": "step",
+          "atMs": 5627,
+          "key": "recheck",
+          "status": "done",
+          "counts": {
+            "passages": 1
+          }
+        },
+        {
+          "type": "answer",
+          "atMs": 5919
+        },
+        {
+          "type": "done",
+          "atMs": 5919
+        }
+      ],
+      "invalidEvents": 0,
+      "terminal": {
+        "type": "answer",
+        "answer": {
+          "messageId": "3d4d44be-958c-4182-8925-0f031b280b33",
+          "conversationId": "90ecce49-5b68-4e6d-9d5c-b3a55b3f02cf",
+          "segments": [
+            {
+              "text": "Customers who used the repair service spent 23% more over the following year.",
+              "citations": [1],
+              "verdict": "supported"
+            }
+          ],
+          "citations": [
+            {
+              "n": 1,
+              "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+              "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+              "versionNo": 1,
+              "documentTitle": "Annual Report 2026 excerpt (sample)",
+              "chunkId": "f63f8b22-64b7-4446-b7ae-62865f99407f",
+              "page": 2,
+              "quote": "customers who used the service spent 23% more with us over the following year than customers who did not.",
+              "start": 282,
+              "end": 387,
+              "matchKind": "exact",
+              "rects": [
+                {
+                  "page": 2,
+                  "x": 64.485,
+                  "y": 90.399,
+                  "w": 26.256,
+                  "h": 1.55
+                },
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 8.27,
+                  "w": 38.51,
+                  "h": 1.55
+                },
+                {
+                  "page": 3,
+                  "x": 9.439,
+                  "y": 10.317,
+                  "w": 28.388,
+                  "h": 1.55
+                }
+              ]
+            }
+          ],
+          "removedCount": 0,
+          "notices": [],
+          "provenance": {
+            "writer": {
+              "provider": "openrouter",
+              "model": "openai/gpt-6-luna"
+            },
+            "judge": {
+              "provider": "openrouter",
+              "model": "google/gemini-4-hydrogen"
+            },
+            "tier": "primary",
+            "privacy": "safety_retention"
+          }
+        }
+      },
+      "timingsMs": {
+        "headers": 804,
+        "firstEvent": 811,
+        "firstStep": 811,
+        "terminal": 5919,
+        "done": 5919
+      },
+      "serverTimingsMs": {
+        "retrieve": 555,
+        "write": 1027,
+        "judge": 3163,
+        "total": 5096
+      },
+      "provenance": {
+        "writer": {
+          "provider": "openrouter",
+          "model": "openai/gpt-6-luna"
+        },
+        "judge": {
+          "provider": "openrouter",
+          "model": "google/gemini-4-hydrogen"
+        },
+        "tier": "primary",
+        "privacy": "safety_retention"
+      },
+      "segments": [
+        {
+          "text": "Customers who used the repair service spent 23% more over the following year.",
+          "citations": [1],
+          "verdict": "supported"
+        }
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "documentId": "9e6f85d7-bec2-4035-9e69-178206ea5130",
+          "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+          "versionNo": 1,
+          "documentTitle": "Annual Report 2026 excerpt (sample)",
+          "chunkId": "f63f8b22-64b7-4446-b7ae-62865f99407f",
+          "page": 2,
+          "quote": "customers who used the service spent 23% more with us over the following year than customers who did not.",
+          "start": 282,
+          "end": 387,
+          "matchKind": "exact",
+          "rects": [
+            {
+              "page": 2,
+              "x": 64.485,
+              "y": 90.399,
+              "w": 26.256,
+              "h": 1.55
+            },
+            {
+              "page": 3,
+              "x": 9.439,
+              "y": 8.27,
+              "w": 38.51,
+              "h": 1.55
+            },
+            {
+              "page": 3,
+              "x": 9.439,
+              "y": 10.317,
+              "w": 28.388,
+              "h": 1.55
+            }
+          ]
+        }
+      ],
+      "citationChecks": [
+        {
+          "n": 1,
+          "chunkId": "f63f8b22-64b7-4446-b7ae-62865f99407f",
+          "found": true,
+          "idsMatch": true,
+          "pageInRange": true,
+          "quoteMatches": true,
+          "storedSlice": "customers who used the service spent 23% more with us over the following year than customers who did not.",
+          "valid": true
+        }
+      ],
+      "activeVersions": {
+        "9e6f85d7-bec2-4035-9e69-178206ea5130": {
+          "docKey": "annual-report",
+          "versionId": "9f0ca519-0331-41b9-9c23-c36e2ff49d96",
+          "versionNo": 1
+        }
+      },
+      "instructionPages": [],
+      "plantedPages": [],
+      "costUsd": 0.003154
+    }
+  ]
+}
