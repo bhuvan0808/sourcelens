@@ -11,6 +11,7 @@ import {
   type DocumentSummary,
   IngestProgress,
   Provenance,
+  SourceKind,
   VersionStatus,
   type VersionSummary,
 } from "@sourcelens/shared";
@@ -19,11 +20,20 @@ import type { Tables } from "../db/types.js";
 
 /** Columns read for a document. Keep in step with DocumentRow. */
 export const DOCUMENT_COLUMNS =
-  "id, title, status, active_version_id, is_sample, created_at, updated_at" as const;
+  "id, title, status, active_version_id, is_sample, source_kind, source_url, folder_id, created_at, updated_at" as const;
 
 export type DocumentRow = Pick<
   Tables<"documents">,
-  "id" | "title" | "status" | "active_version_id" | "is_sample" | "created_at" | "updated_at"
+  | "id"
+  | "title"
+  | "status"
+  | "active_version_id"
+  | "is_sample"
+  | "source_kind"
+  | "source_url"
+  | "folder_id"
+  | "created_at"
+  | "updated_at"
 >;
 
 /** Columns read for a version shown to the user. Keep in step with VersionRow. */
@@ -184,6 +194,9 @@ export function toDocumentSummary(
     activeVersion: active ? toVersionSummary(active) : null,
     pendingVersion: pending ? toVersionSummary(pending) : null,
     isSample: doc.is_sample,
+    sourceKind: SourceKind.parse(doc.source_kind),
+    sourceUrl: doc.source_url,
+    folderId: doc.folder_id,
   };
 }
 

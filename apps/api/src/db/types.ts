@@ -328,9 +328,12 @@ export type Database = {
         Row: {
           active_version_id: string | null;
           created_at: string;
+          folder_id: string | null;
           id: string;
           is_sample: boolean;
           owner_id: string;
+          source_kind: string;
+          source_url: string | null;
           status: string;
           title: string;
           updated_at: string;
@@ -339,9 +342,12 @@ export type Database = {
         Insert: {
           active_version_id?: string | null;
           created_at?: string;
+          folder_id?: string | null;
           id?: string;
           is_sample?: boolean;
           owner_id: string;
+          source_kind?: string;
+          source_url?: string | null;
           status?: string;
           title: string;
           updated_at?: string;
@@ -349,9 +355,12 @@ export type Database = {
         Update: {
           active_version_id?: string | null;
           created_at?: string;
+          folder_id?: string | null;
           id?: string;
           is_sample?: boolean;
           owner_id?: string;
+          source_kind?: string;
+          source_url?: string | null;
           status?: string;
           title?: string;
           updated_at?: string;
@@ -364,7 +373,39 @@ export type Database = {
             referencedRelation: "document_versions";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "documents_folder_fk";
+            columns: ["folder_id", "owner_id"];
+            isOneToOne: false;
+            referencedRelation: "folders";
+            referencedColumns: ["id", "owner_id"];
+          },
         ];
+      };
+      folders: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string;
+          owner_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name: string;
+          owner_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       heartbeats: {
         Row: {

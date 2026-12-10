@@ -37,15 +37,19 @@ function version(no: number, status: string, extra: Partial<VersionRow> = {}): V
   };
 }
 
-function doc(activeVersionId: string | null): DocumentRow {
+function doc(activeVersionId: string | null, extra: Partial<DocumentRow> = {}): DocumentRow {
   return {
     id: DOC_ID,
     title: "Supplier Agreement",
     status: "active",
     active_version_id: activeVersionId,
     is_sample: false,
+    source_kind: "pdf",
+    source_url: null,
+    folder_id: null,
     created_at: "2026-12-01T09:00:00+00:00",
     updated_at: "2026-12-02T09:00:00.5+05:30",
+    ...extra,
   };
 }
 
@@ -185,6 +189,28 @@ describe("toDocumentSummary and toDocumentDetail", () => {
     const summary = toDocumentSummary(doc(null), [version(1, "queued")]);
     expect(summary.activeVersion).toBeNull();
     expect(summary.pendingVersion?.status).toBe("queued");
+  });
+
+  it("carries the source and the folder", () => {
+    const pdf = toDocumentSummary(doc(null), [version(1, "queued")]);
+    expect(pdf).toMatchObject({ sourceKind: "pdf", sourceUrl: null, folderId: null });
+
+    const folderId = "5f0c2a1e-7b3d-4c8e-9f1a-2b3c4d5e6f70";
+    const web = toDocumentSummary(
+      doc(null, {
+        source_kind: "web",
+        source_url: "https://example.org/article",
+        folder_id: folderId,
+      }),
+      [version(1, "queued")],
+    );
+    expect(DocumentSummary.parse(web)).toEqual(web);
+    expect(web).toMatchObject({
+      sourceKind: "web",
+      sourceUrl: "https://example.org/article",
+      folderId,
+    });
+    expect(() => toDocumentSummary(doc(null, { source_kind: "exe" }), [])).toThrow();
   });
 });
 
