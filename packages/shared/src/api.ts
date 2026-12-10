@@ -1,5 +1,6 @@
 // REST payloads exchanged between apps/web and apps/api. One source of truth: both sides parse with these schemas.
 import { z } from "zod";
+import { SourceKind } from "./imports.js";
 import { QUESTION_MAX_CHARS } from "./limits.js";
 
 // ---------- Errors ----------
@@ -213,6 +214,12 @@ export const DocumentSummary = z.object({
   /** A first upload or a replacement that is still uploading, indexing or failed. */
   pendingVersion: VersionSummary.nullable(),
   isSample: z.boolean(),
+  /** Where the document came from; every source is stored and shown as a PDF. */
+  sourceKind: SourceKind,
+  /** The public address of a web page or video; null for files and pasted text. */
+  sourceUrl: z.string().nullable(),
+  /** The caller's folder this document is filed in, or null. */
+  folderId: z.uuid().nullable(),
 });
 export type DocumentSummary = z.infer<typeof DocumentSummary>;
 

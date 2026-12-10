@@ -13,11 +13,20 @@
 // DELETE  /documents/:id/versions/:vid           -                       204; cancels an upload or indexing in flight
 // GET     /documents/:id/file                    -                       FileUrl
 // POST    /documents/:id/brief                   -                       202; re-enqueues a skipped or failed brief (503 budget_reached)
+// PATCH   /documents/:id/folder                  MoveDocumentRequest     204; folderId null unfiles
 // POST    /samples                               -                       SampleResponse (201)
+// POST    /imports/text                          ImportTextRequest       ImportResponse (201); blocks laid out as a PDF
+// POST    /imports/url                           ImportUrlRequest        ImportResponse (201); a public web page or PDF
+// POST    /imports/youtube                       ImportYoutubeRequest    ImportResponse (201); 409 fallback_consent_required without Gemini consent
 // POST    /ask                                   AskRequest              text/event-stream of ServerEvent
+// POST    /tools/:kind                           ToolRequest             text/event-stream of ToolEvent
 // GET     /conversations                         -                       ConversationList
 // GET     /conversations/:id                     -                       ConversationDetail
 // DELETE  /conversations/:id                     -                       204
+// GET     /folders                               -                       FolderList
+// POST    /folders                               CreateFolderRequest     Folder (201)
+// PATCH   /folders/:id                           RenameFolderRequest     Folder
+// DELETE  /folders/:id                           -                       204; its documents stay, unfiled
 // GET     /receipts                              -                       ReceiptList
 // GET     /receipts/:id                          -                       Receipt
 // GET     /usage                                 -                       Usage
@@ -45,10 +54,17 @@ export const API_ROUTES = {
     `/documents/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/complete`,
   documentFile: (id: string) => `/documents/${encodeURIComponent(id)}/file`,
   documentBrief: (id: string) => `/documents/${encodeURIComponent(id)}/brief`,
+  documentFolder: (id: string) => `/documents/${encodeURIComponent(id)}/folder`,
   samples: "/samples",
+  importText: "/imports/text",
+  importUrl: "/imports/url",
+  importYoutube: "/imports/youtube",
   ask: "/ask",
+  tool: (kind: string) => `/tools/${encodeURIComponent(kind)}`,
   conversations: "/conversations",
   conversation: (id: string) => `/conversations/${encodeURIComponent(id)}`,
+  folders: "/folders",
+  folder: (id: string) => `/folders/${encodeURIComponent(id)}`,
   receipts: "/receipts",
   receipt: (id: string) => `/receipts/${encodeURIComponent(id)}`,
   usage: "/usage",
