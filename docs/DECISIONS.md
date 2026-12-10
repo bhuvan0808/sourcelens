@@ -1544,7 +1544,9 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           KEEPALIVE_URL: ${{ secrets.KEEPALIVE_URL }}
-        run: curl -fsS -m 30 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$KEEPALIVE_URL"
+        # A block scalar: the header contains ": ", which a plain YAML scalar may not.
+        run: |
+          curl -fsS -m 30 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$KEEPALIVE_URL"
 ```
 
 ### 11.2 Runbook
