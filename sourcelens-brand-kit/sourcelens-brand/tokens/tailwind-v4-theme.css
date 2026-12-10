@@ -1,0 +1,48 @@
+/*
+ * Tailwind CSS v4 only. For v3 use tailwind-v3-colors.js instead.
+ *
+ * 1. Import tokens.css first (it defines the --sl-* variables).
+ * 2. Paste the two blocks below into your main CSS file, after: @import "tailwindcss";
+ *
+ * Result: utilities such as bg-brand-night, text-brand-coral, bg-surface,
+ * text-muted, border-line, bg-primary, font-display.
+ */
+
+/* Fixed brand colours */
+@theme {
+  --color-brand-night: #0E081E;
+  --color-brand-deep-indigo: #2E0E78;
+  --color-brand-indigo: #3507C3;
+  --color-brand-violet: #7D2ED6;
+  --color-brand-coral: #E56A6B;
+  --color-brand-gray: #888B98;
+  --color-brand-violet-light: #B486E7;
+  --color-brand-mist: #E8D9F8;
+}
+
+/* Role colours: these follow the theme (dark default, light with data-theme="light") */
+@theme inline {
+  --color-background: var(--sl-bg);
+  --color-surface: var(--sl-surface);
+  --color-surface-raised: var(--sl-surface-raised);
+  --color-line: var(--sl-border);
+  --color-line-strong: var(--sl-border-strong);
+
+  --color-foreground: var(--sl-text);
+  --color-soft: var(--sl-text-soft);
+  --color-muted: var(--sl-text-muted);
+
+  --color-primary: var(--sl-primary);
+  --color-primary-hover: var(--sl-primary-hover);
+  --color-on-primary: var(--sl-on-primary);
+
+  --color-accent: var(--sl-accent);
+  --color-on-accent: var(--sl-on-accent);
+  --color-accent-text: var(--sl-accent-text);
+
+  --color-link: var(--sl-link);
+  --color-ring: var(--sl-focus-ring);
+
+  --font-display: var(--sl-font-display);
+  --font-sans: var(--sl-font-body);
+}

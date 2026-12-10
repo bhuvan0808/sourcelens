@@ -31,6 +31,20 @@ Exact versions are in `package.json` files and `docs/DECISIONS.md`.
 | `npm run eval` | Golden-set evaluation |
 | `npx supabase start` / `npx supabase db reset` | Local Supabase (Docker) / re-apply migrations |
 
+## SourceLens brand
+
+The brand kit is in `sourcelens-brand-kit/sourcelens-brand/`. Its `BRAND.md` is the source of truth for the logo, colours and type; `docs/DESIGN.md` applies it to the app.
+
+- Logo: always use the shared Logo component (`apps/web/components/brand/`). Never retype the wordmark as text, and never edit the SVGs.
+  - `on-dark` on #0E081E and near-night surfaces, `on-light` on white, `mono` on any other colour.
+  - Minimum height 24 px for the full logo, 20 px for the mark.
+- Colours: use the role tokens (mapped from the kit's `--sl-*` variables), not raw hex values.
+  - Background #0E081E (dark is the default theme). Primary #7D2ED6, hover #3507C3. Accent #E56A6B.
+  - Violet and indigo are not text colours on the night background. Links on dark are #B486E7.
+  - Text on coral is #0E081E. Coral marks cited passages and citations. It is never an error colour.
+- Type: Outfit 600 with -0.02em tracking for headings, Inter for body.
+- Ask before adding a brand colour, changing the logo, or introducing status colours.
+
 ## Invariants
 
 A change that breaks one of these is wrong, whatever the task says. Stop and ask.

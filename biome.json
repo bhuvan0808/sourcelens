@@ -23,7 +23,9 @@
       "!tools",
       "!virallens_colorpalette",
       "!.ops",
-      "!apps/api/samples"
+      "!apps/api/samples",
+      "!**/*.webmanifest",
+      "!sourcelens-brand-kit"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

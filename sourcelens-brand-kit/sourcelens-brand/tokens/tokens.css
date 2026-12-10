@@ -1,0 +1,100 @@
+/*
+ * SourceLens design tokens
+ * Dark ("night") is the default theme. Add data-theme="light" to <html> or any
+ * container for the light theme.
+ *
+ * Every variable is prefixed --sl- so it cannot collide with a framework's own.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* 1. Brand palette: the source of truth. Do not change these. */
+  --sl-night: #0E081E;        /* page background, logo background */
+  --sl-deep-indigo: #2E0E78;  /* filled sections, hover fills */
+  --sl-indigo: #3507C3;       /* pressed/hover on primary, strong fills */
+  --sl-violet: #7D2ED6;       /* primary brand colour */
+  --sl-coral: #E56A6B;        /* accent: highlights, citations, "found it" moments */
+  --sl-gray: #888B98;         /* muted text on dark */
+  --sl-white: #FFFFFF;
+
+  /* 2. Derived shades: mixed from the palette for UI needs it does not cover. */
+  --sl-violet-light: #B486E7; /* violet + white, readable as text on night */
+  --sl-mist: #E8D9F8;         /* white + a little violet, secondary text on dark */
+  --sl-coral-dark: #93454E;   /* coral + night, coral-toned text on light */
+  --sl-gray-dark: #5A596A;    /* gray + night, muted text on light */
+
+  /* 3. Roles: use these in components, not the raw colours above. */
+  --sl-bg: #0E081E;
+  --sl-surface: #180B2F;          /* cards, panels */
+  --sl-surface-raised: #1F0E3A;   /* menus, popovers, inputs */
+  --sl-border: #2B124E;           /* hairlines */
+  --sl-border-strong: #78599F;    /* input outlines, any border that must be seen (3:1 on night) */
+
+  --sl-text: #FFFFFF;
+  --sl-text-soft: #E8D9F8;
+  --sl-text-muted: #888B98;
+
+  --sl-primary: #7D2ED6;          /* primary buttons, active states */
+  --sl-primary-hover: #3507C3;
+  --sl-on-primary: #FFFFFF;
+
+  --sl-accent: #E56A6B;           /* highlighted passages, citation chips, badges */
+  --sl-on-accent: #0E081E;        /* text on a coral fill is night, never white */
+  --sl-accent-text: #E56A6B;      /* coral used as text */
+
+  --sl-link: #B486E7;
+  --sl-focus-ring: #B486E7;
+
+  /* 4. Extras */
+  --sl-gradient-glow: linear-gradient(135deg, #3507C3 0%, #7D2ED6 55%, #E56A6B 100%);
+  --sl-font-display: "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --sl-bg: #FFFFFF;
+  --sl-surface: #F8F5FD;
+  --sl-surface-raised: #FFFFFF;
+  --sl-border: #EDE2F9;
+  --sl-border-strong: #888B98;
+
+  --sl-text: #0E081E;
+  --sl-text-soft: #5A596A;
+  --sl-text-muted: #5A596A;       /* #888B98 is too faint for small text on white */
+
+  --sl-primary: #7D2ED6;
+  --sl-primary-hover: #3507C3;
+  --sl-on-primary: #FFFFFF;
+
+  --sl-accent: #E56A6B;
+  --sl-on-accent: #0E081E;
+  --sl-accent-text: #93454E;
+
+  --sl-link: #3507C3;
+  --sl-focus-ring: #7D2ED6;
+}
+
+/* Optional base styles. Delete if your framework sets these. */
+body {
+  background: var(--sl-bg);
+  color: var(--sl-text);
+  font-family: var(--sl-font-body);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--sl-font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+a {
+  color: var(--sl-link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sl-focus-ring);
+  outline-offset: 2px;
+}
