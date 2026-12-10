@@ -143,7 +143,7 @@ Both projects import the same repository. Set Node.js 24.x in each project's set
   "installCommand": "cd ../.. && npm ci",
   "buildCommand": "cd ../.. && npm run build:api",
   "outputDirectory": "dist",
-  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json",
+  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json || exit 1",
   "functions": {
     "index.js": { "maxDuration": 300, "supportsCancellation": true },
     "dist/index.js": {
@@ -162,13 +162,13 @@ Both projects import the same repository. Set Node.js 24.x in each project's set
   "regions": ["hnd1"],
   "installCommand": "cd ../.. && npm ci",
   "buildCommand": "cd ../.. && npm run build:web",
-  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json"
+  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json || exit 1"
 }
 ```
 
 Root `package.json` scripts to add: `"build:web": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/web"` and `"build:api": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/api"`. `@sourcelens/shared` exports only `dist`, which is git-ignored, so every Vercel build compiles it first; the API build then emits `apps/api/dist`, which the Express preset serves.
 
-- **ignoreCommand** compares with the project's last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`), not only the last commit of a push, and also watches the root `package.json`. It fails safe: an empty variable fails `test -n`, and a SHA outside Vercel's 10-commit shallow clone makes `git diff` exit 128; both mean "build". Never write it without the `test -n` guard: `git diff --quiet HEAD -- …` on a clean checkout exits 0 and would skip the build.
+- **ignoreCommand** compares with the project's last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`), not only the last commit of a push, and also watches the root `package.json`. It must end in `|| exit 1`. Vercel skips the build on exit 0, builds on exit 1 and **fails the deployment on any other code**: a SHA outside its 10-commit shallow clone makes `git diff` exit 128 ("bad object"), which stopped a web deployment on 10 December 2026 before this was added. With `|| exit 1`, an empty variable, a missing commit and a real difference all mean "build". Never write it without the `test -n` guard: `git diff --quiet HEAD -- …` on a clean checkout exits 0 and would skip the build.
 - **maxDuration:** not set. On Hobby the default and the ceiling are both 300 s. Code budgets 270 s (`getDeadline()` minus 30 s).
 - **memory:** cannot be set on Hobby (2 GB).
 - **regions:** `hnd1` (Tokyo) in both projects, next to Supabase `ap-northeast-1`. Hobby allows one region.
