@@ -2,8 +2,9 @@ import { waitUntil } from "@vercel/functions";
 import { getEnv } from "../config/env.js";
 import { adminClient } from "../db/clients.js";
 import { log } from "../lib/log.js";
+import type { JobKind } from "./types.js";
 
-export type JobKind = "ingest" | "brief" | "purge_version" | "purge_document" | "purge_account";
+export type { JobKind };
 
 export interface EnqueueInput {
   kind: JobKind;
