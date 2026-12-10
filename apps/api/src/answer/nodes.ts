@@ -11,7 +11,7 @@ import type {
   Notice,
 } from "@sourcelens/shared";
 import { familyOfModel } from "../evidence/judge.js";
-import type { CheckedSentence } from "../evidence/types.js";
+import type { CheckedSentence, UnitSet } from "../evidence/types.js";
 import { weakestPrivacy } from "../llm/models.js";
 import {
   type CallContext,
@@ -34,7 +34,14 @@ import {
   ROUND_TWO_MIN_MS,
 } from "./bounds.js";
 import { cleanQueries, plannerTask } from "./prompts.js";
-import type { AnswerDeps, AnswerState, CallRecord, Passage, Pending } from "./types.js";
+import type {
+  AnswerDeps,
+  AnswerState,
+  CallRecord,
+  EvidencePort,
+  Passage,
+  Pending,
+} from "./types.js";
 
 export type Node = (state: AnswerState, deps: AnswerDeps) => Promise<Partial<AnswerState>>;
 
@@ -71,7 +78,8 @@ function callContext(
   };
 }
 
-function record(result: ChainResult<unknown, unknown>): CallRecord {
+/** Writer or judge identity of one chain result, for provenance and the run log (no content). */
+export function record(result: ChainResult<unknown, unknown>): CallRecord {
   return {
     slotId: result.slot.id,
     provider: result.slot.provider,
@@ -623,6 +631,73 @@ function errorFinal(code: ErrorCode) {
   return { type: "error" as const, code, message: errorMessage(code), retryable: true };
 }
 
+/** The citations of one result, numbered from 1: one per distinct span (chunk, start, end). */
+export interface CitationBook {
+  citations: Citation[];
+  byKey: Map<string, number>;
+}
+
+export function newCitationBook(): CitationBook {
+  return { citations: [], byKey: new Map() };
+}
+
+/**
+ * Resolves one verified sentence into citation numbers, adding each new span to `book` from the
+ * fresh database rows (invariant 7): document title, version, page, quote and rectangles never
+ * come from model output. An empty result means the sentence has no citation and is not shown.
+ */
+export function citeSentence(
+  s: CheckedSentence,
+  units: UnitSet,
+  fresh: ReadonlyMap<string, Passage>,
+  book: CitationBook,
+  rects: EvidencePort["rects"],
+): number[] {
+  const ns: number[] = [];
+  // The verified span belongs to the chunk Layer 1 matched it in (s.passage), never to another
+  // cited chunk: its offsets mean nothing there. It goes to the first cited unit of that chunk
+  // that it overlaps; every other cited unit cites its whole unit.
+  const inMatchChunk = (label: string) => units.idMap.get(label)?.passage === s.passage;
+  const overlapsMatch = (label: string) => {
+    const e = units.idMap.get(label);
+    return !!e && e.passage === s.passage && e.start < s.match.end && s.match.start < e.end;
+  };
+  let matchAt = s.cite.findIndex(overlapsMatch);
+  if (matchAt < 0) matchAt = s.cite.findIndex(inMatchChunk);
+  s.cite.forEach((label, i) => {
+    const entry = units.idMap.get(label);
+    if (!entry) return;
+    const p = fresh.get(entry.chunkId);
+    if (!p) return;
+    const span =
+      i === matchAt ? s.match : { start: entry.start, end: entry.end, matchKind: "unit" as const };
+    if (span.start < 0 || span.end > p.content.length || span.end <= span.start) return;
+    const key = `${p.chunkId}:${span.start}:${span.end}`;
+    let n = book.byKey.get(key);
+    if (n === undefined) {
+      n = book.citations.length + 1;
+      book.byKey.set(key, n);
+      const boxes = rects(p, span.start, span.end);
+      book.citations.push({
+        n,
+        documentId: p.documentId,
+        versionId: p.versionId,
+        versionNo: p.versionNo,
+        documentTitle: p.documentTitle,
+        chunkId: p.chunkId,
+        page: boxes[0]?.page ?? p.pageNo,
+        quote: p.content.slice(span.start, span.end),
+        rects: boxes,
+        start: span.start,
+        end: span.end,
+        matchKind: span.matchKind,
+      });
+    }
+    if (!ns.includes(n)) ns.push(n);
+  });
+  return ns;
+}
+
 async function buildAnswer(
   state: AnswerState,
   deps: AnswerDeps,
@@ -635,57 +710,14 @@ async function buildAnswer(
   const fresh = new Map((await deps.repo.loadPassages(ids)).map((p) => [p.chunkId, p]));
   if (ids.some((id) => !fresh.has(id))) return null;
 
-  const citations: (Citation & { start: number; end: number; matchKind: string })[] = [];
-  const byKey = new Map<string, number>();
+  const book = newCitationBook();
   const segments: Answer["segments"] = [];
   for (const s of sentences) {
-    const ns: number[] = [];
-    // The verified span belongs to the chunk Layer 1 matched it in (s.passage), never to another
-    // cited chunk: its offsets mean nothing there. It goes to the first cited unit of that chunk
-    // that it overlaps; every other cited unit cites its whole unit.
-    const inMatchChunk = (label: string) => units.idMap.get(label)?.passage === s.passage;
-    const overlapsMatch = (label: string) => {
-      const e = units.idMap.get(label);
-      return !!e && e.passage === s.passage && e.start < s.match.end && s.match.start < e.end;
-    };
-    let matchAt = s.cite.findIndex(overlapsMatch);
-    if (matchAt < 0) matchAt = s.cite.findIndex(inMatchChunk);
-    s.cite.forEach((label, i) => {
-      const entry = units.idMap.get(label);
-      if (!entry) return;
-      const p = fresh.get(entry.chunkId);
-      if (!p) return;
-      const span =
-        i === matchAt
-          ? s.match
-          : { start: entry.start, end: entry.end, matchKind: "unit" as const };
-      if (span.start < 0 || span.end > p.content.length || span.end <= span.start) return;
-      const key = `${p.chunkId}:${span.start}:${span.end}`;
-      let n = byKey.get(key);
-      if (n === undefined) {
-        n = citations.length + 1;
-        byKey.set(key, n);
-        const rects = deps.evidence.rects(p, span.start, span.end);
-        citations.push({
-          n,
-          documentId: p.documentId,
-          versionId: p.versionId,
-          versionNo: p.versionNo,
-          documentTitle: p.documentTitle,
-          chunkId: p.chunkId,
-          page: rects[0]?.page ?? p.pageNo,
-          quote: p.content.slice(span.start, span.end),
-          rects,
-          start: span.start,
-          end: span.end,
-          matchKind: span.matchKind,
-        });
-      }
-      if (!ns.includes(n)) ns.push(n);
-    });
+    const ns = citeSentence(s, units, fresh, book, deps.evidence.rects);
     // No citation, no sentence (invariant 7).
     if (ns.length > 0) segments.push({ text: s.text, citations: ns, verdict: "supported" });
   }
+  const citations = book.citations;
   if (segments.length === 0) return null;
 
   const notices: Notice[] = [];

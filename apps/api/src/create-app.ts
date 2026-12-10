@@ -12,11 +12,15 @@ import { accountRouter } from "./routes/account.js";
 import { askRouter } from "./routes/ask.js";
 import { conversationsRouter } from "./routes/conversations.js";
 import { documentsRouter } from "./routes/documents.js";
+import { foldersRouter } from "./routes/folders.js";
 import { healthRouter } from "./routes/health.js";
+import { IMPORT_TEXT_PATH, importsRouter } from "./routes/imports.js";
+import { importsRemoteRouter } from "./routes/imports-remote.js";
 import { internalRouter } from "./routes/internal.js";
 import { receiptsRouter } from "./routes/receipts.js";
 import { samplesRouter } from "./routes/samples.js";
 import { settingsRouter } from "./routes/settings.js";
+import { toolsRouter } from "./routes/tools.js";
 import { usageRouter } from "./routes/usage.js";
 
 /**
@@ -50,7 +54,10 @@ export function mountApp(app: Express): void {
     }),
   );
 
-  app.use(express.json({ limit: "64kb" }));
+  // JSON bodies are small everywhere except POST /imports/text, which parses its own body (up to
+  // 4.5 MB) after requireAuth, so only signed-in callers can send a large one.
+  const smallJson = express.json({ limit: "64kb" });
+  app.use((req, res, next) => (req.path === IMPORT_TEXT_PATH ? next() : smallJson(req, res, next)));
 
   // Public: /health and /ready, and /internal/* routes that check their own bearer secrets.
   app.use(healthRouter);
@@ -61,9 +68,13 @@ export function mountApp(app: Express): void {
   app.use(globalRateLimit);
   app.use(touchLastSeen);
   app.use(documentsRouter);
+  app.use(importsRouter);
   app.use(samplesRouter);
+  app.use(importsRemoteRouter);
   app.use(askRouter);
+  app.use(toolsRouter);
   app.use(conversationsRouter);
+  app.use(foldersRouter);
   app.use(receiptsRouter);
   app.use(usageRouter);
   app.use(settingsRouter);

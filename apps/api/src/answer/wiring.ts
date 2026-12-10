@@ -111,16 +111,11 @@ export async function resolveScope(db: Db, documentIds: string[] | null): Promis
   return { kind: "ok", docs };
 }
 
-export function answerRepo(args: {
-  db: Db;
-  ownerId: string;
-  conversationId: string | null;
-  newConversationId: string;
-  messageId: string;
-  question: string;
-  documentIds: () => readonly string[];
-}): AnswerRepo {
-  const { db } = args;
+/**
+ * The reads of a run as the caller (RLS, invariant 2): scope, search, the lifecycle recheck and
+ * fresh passages. The answer graph and the document tools share them.
+ */
+export function passageReads(db: Db): Omit<AnswerRepo, "save"> {
   return {
     resolveScope: (ids) => resolveScope(db, ids),
 
@@ -191,6 +186,20 @@ export function answerRepo(args: {
         ];
       });
     },
+  };
+}
+
+export function answerRepo(args: {
+  db: Db;
+  ownerId: string;
+  conversationId: string | null;
+  newConversationId: string;
+  messageId: string;
+  question: string;
+  documentIds: () => readonly string[];
+}): AnswerRepo {
+  return {
+    ...passageReads(args.db),
 
     async save(result: TurnResult, runRecord): Promise<SaveAnswerResult> {
       // `newConversationId` is the id run.started announced for a new conversation.
