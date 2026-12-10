@@ -13,7 +13,7 @@ describe("normalizeText", () => {
   });
 
   it("removes soft hyphens, zero-width characters, direction marks and the byte-order mark", () => {
-    expect(normalizeText("con­tract​ ter⁠ms﻿‎")).toBe("contract terms");
+    expect(normalizeText("con­tract​ ter⁠ms﻿\u200E")).toBe("contract terms");
   });
 
   it("drops control characters and turns every kind of space into one plain space", () => {

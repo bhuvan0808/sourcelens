@@ -32,7 +32,7 @@ const BAD_FORMAT = [
 
 // Bidirectional marks, embeddings, overrides and isolates: they make a browser draw characters in
 // another order than the one that was checked ("1.25" drawn as "52.1").
-const BIDI_CONTROLS = /[‪-‮⁦-⁩‎‏؜]/u;
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/u;
 
 /**
  * Format check: trimmed length 1 to 400, no markers, URLs, labels, links or HTML. The patterns
