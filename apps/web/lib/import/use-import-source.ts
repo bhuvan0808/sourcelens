@@ -63,6 +63,14 @@ export interface ImportConsentDialogProps {
   error: unknown;
 }
 
+/** The files of the last import that stayed on the page (`stay`), to name them and link to them. */
+export interface ImportAdded {
+  /** The first new document, which "Open" leads to. */
+  documentId: string;
+  /** "report.docx", or "3 files". */
+  label: string;
+}
+
 export interface ImportSource {
   /** Something is being added (or the workspace is opening). */
   busy: boolean;
@@ -70,6 +78,8 @@ export interface ImportSource {
   status: string | null;
   /** What went wrong and what to do next. */
   error: ImportErrorView | null;
+  /** With `stay`: what the last file import added; cleared when the next one starts. */
+  added: ImportAdded | null;
   importFiles: (files: File[]) => void;
   /** A YouTube video, a web page, or a link to a PDF. */
   importLink: (url: string) => void;
@@ -97,6 +107,11 @@ export interface UseImportSourceOptions {
   getCaptchaToken: () => Promise<string>;
   /** Called once an import has succeeded, before the workspace opens (a dialog closes itself). */
   onImported?: () => void;
+  /**
+   * Files stay on this page instead of opening the workspace (the library's upload box, whose
+   * list shows the new documents while they are read). `added` then names them.
+   */
+  stay?: boolean;
 }
 
 type Work = () => Promise<string | null | "stay">;
@@ -112,6 +127,7 @@ export function useImportSource({
   tool,
   getCaptchaToken,
   onImported,
+  stay = false,
 }: UseImportSourceOptions): ImportSource {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -119,6 +135,7 @@ export function useImportSource({
   const [navigating, startNavigation] = useTransition();
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<ImportErrorView | null>(null);
+  const [added, setAdded] = useState<ImportAdded | null>(null);
   const [consent, setConsent] = useState<{ url: string } | null>(null);
 
   const runningRef = useRef(false);
@@ -154,6 +171,7 @@ export function useImportSource({
     if (runningRef.current) return;
     lastRef.current = () => run(context, work, before);
     setError(null);
+    setAdded(null);
     try {
       before?.();
     } catch (cause) {
@@ -222,7 +240,13 @@ export function useImportSource({
           }
           addedRef.current += 1;
         }
-        return first ? workspaceHref(tool, first) : null;
+        if (!first) return null;
+        if (stay) {
+          const only = files.length === 1 ? files[0] : undefined;
+          setAdded({ documentId: first, label: only ? only.name : `${files.length} files` });
+          return "stay";
+        }
+        return workspaceHref(tool, first);
       },
       () => {
         const refused = files.find((file) => fileImportKind(file) === null);
@@ -408,6 +432,7 @@ export function useImportSource({
     busy: working || navigating,
     status,
     error,
+    added,
     importFiles,
     importLink,
     importPastedText,

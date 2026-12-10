@@ -177,9 +177,9 @@ function RowMenu({
             <FileUpIcon aria-hidden="true" />
             <span className="flex flex-col">
               <span>Replace with a new version</span>
-              {busy && (
-                <span className="type-meta text-muted-foreground">One upload at a time</span>
-              )}
+              <span className="type-meta text-muted-foreground">
+                {busy ? "One upload at a time" : "From a PDF, for now"}
+              </span>
             </span>
           </DropdownMenuItem>
         )}

@@ -2,13 +2,15 @@
 
 import { PLAN_LIMITS, type Usage } from "@sourcelens/shared";
 import { cn } from "cn";
-import { FileUpIcon, PauseIcon } from "lucide-react";
+import { FileUpIcon, LoaderCircleIcon, PauseIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useId, useState } from "react";
 import { type FileRejection, useDropzone } from "react-dropzone";
 
 import { MonoMeta } from "@/components/common/mono-meta";
 import { StatusLine } from "@/components/common/status-line";
+import { HOME_FILE_ACCEPT, HOME_FILE_TYPES_LABEL } from "@/components/home/tool-card";
+import { ImportErrorMessage } from "@/components/import/import-error";
 import { isWorking, UploadStatus } from "@/components/library/upload-status";
 import {
   isFrom,
@@ -16,7 +18,10 @@ import {
   type UploadOrigin,
 } from "@/components/library/use-library-upload";
 import { Button } from "@/components/ui/button";
+import { AuthActionError } from "@/lib/auth/client";
 import { formatBytes, formatCount, pluralize } from "@/lib/format";
+import { fileImportKind } from "@/lib/import/files";
+import { useImportSource, workspaceHref } from "@/lib/import/use-import-source";
 
 const PANEL: UploadOrigin = { kind: "panel" };
 
@@ -24,9 +29,12 @@ const UPLOADS_PAUSED =
   "Uploads are paused for everyone because shared storage is nearly full. Reading, asking and deleting still work.";
 
 /**
- * The library's drop target for PDFs (other sources come in through "Add"): a file button, the
- * plan's limits and usage, and the upload's progress, questions and result in place. Checks run before anything is sent
- * (`useLibraryUpload`); the API checks again.
+ * The library's drop target for every file the home accepts: PDF, Word, PowerPoint, text,
+ * Markdown, CSV and HTML. A PDF keeps the library's own upload (`useLibraryUpload`: progress,
+ * "is this a new version of …?" and its result in place); any other file goes through the home's
+ * import path (`useImportSource`, converted in the browser) and stays on this page, where the list
+ * shows it while it is read. Web pages, videos and pasted text come in through "Add". Checks run
+ * before anything is sent; the API checks again.
  */
 export function UploadPanel({
   upload,
@@ -48,46 +56,69 @@ export function UploadPanel({
   const paused = usage?.uploadsPaused ?? false;
   const atDocumentLimit = usage ? usage.documents >= usage.documentsLimit : false;
   const working = isFrom(upload.state, PANEL) && isWorking(upload.state);
-  const disabled = !ready || paused || upload.busy;
   const [dropProblem, setDropProblem] = useState<string | null>(null);
 
+  // Every signed-in page has a session, so the guest check is never needed here.
+  const importer = useImportSource({
+    tool: "chat",
+    stay: true,
+    getCaptchaToken: () =>
+      Promise.reject(
+        new AuthActionError("Your session has ended. Sign in again, then add the file."),
+      ),
+  });
+  const importing = importer.busy;
+  const disabled = !ready || paused || upload.busy || importing;
+
   const { start } = upload;
+  const { importFiles, clearError } = importer;
   const onDrop = useCallback(
     (accepted: File[], rejected: FileRejection[]) => {
       // Rejected files go through our own checks too, so every refusal reads the same way.
       const files = [...accepted, ...rejected.map((rejection) => rejection.file)];
       if (files.length === 0) return;
+      clearError();
       if (files.length > 1) {
-        setDropProblem("Add one PDF at a time.");
+        setDropProblem("Add one file at a time here, or use Add to bring in several at once.");
+        return;
+      }
+      const file = files[0];
+      const kind = fileImportKind(file);
+      if (kind === null) {
+        setDropProblem(
+          `${file.name} is not a file SourceLens can read. Use ${HOME_FILE_TYPES_LABEL} files.`,
+        );
         return;
       }
       setDropProblem(null);
-      start(files[0], PANEL);
+      // A PDF keeps the library's upload, which can add it as a new version of a document.
+      if (kind === "pdf") start(file, PANEL);
+      else importFiles([file]);
     },
-    [start],
+    [start, importFiles, clearError],
   );
 
   const { getRootProps, getInputProps, open, isDragActive, isDragReject } = useDropzone({
     onDrop,
-    accept: { "application/pdf": [".pdf"] },
+    accept: HOME_FILE_ACCEPT,
     multiple: false,
     noClick: true,
     noKeyboard: true,
     disabled,
   });
 
-  let prompt = "Drop a PDF here";
-  if (isDragActive) prompt = isDragReject ? "Only PDF files can be added" : "Drop to upload";
+  let prompt = "Drop a file here";
+  if (isDragActive) prompt = isDragReject ? "This type of file cannot be added" : "Drop to add";
 
   let buttonHint: string | null = null;
   if (paused) buttonHint = "Uploads are paused.";
   else if (!ready) buttonHint = "Loading your library.";
-  else if (upload.busy) buttonHint = "Finish the current upload first.";
+  else if (upload.busy || importing) buttonHint = "Finish the current upload first.";
 
   return (
     <section aria-labelledby={headingId} className={cn("flex flex-col gap-3", className)}>
       <h2 id={headingId} className="sr-only">
-        Add a PDF
+        Add a file
       </h2>
 
       {paused && (
@@ -106,9 +137,17 @@ export function UploadPanel({
           ),
         })}
       >
-        <input {...getInputProps({ "aria-label": "PDF to upload" })} />
+        <input {...getInputProps({ "aria-label": "File to add" })} />
         {working ? (
           <UploadStatus upload={upload} origin={PANEL} />
+        ) : importing ? (
+          <p role="status" className="flex items-center gap-3 type-ui text-foreground">
+            <LoaderCircleIcon
+              aria-hidden="true"
+              className="size-5 shrink-0 animate-spin text-link motion-reduce:animate-none"
+            />
+            <span className="min-w-0 wrap-break-word">{importer.status ?? "Adding the file…"}</span>
+          </p>
         ) : (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3">
@@ -123,9 +162,9 @@ export function UploadPanel({
                 <MonoMeta
                   className="mt-0.5"
                   items={[
-                    "PDF only here; other sources from Add",
+                    HOME_FILE_TYPES_LABEL,
                     `up to ${formatBytes(plan.maxFileBytes)}`,
-                    `${formatCount(plan.maxPages)} pages`,
+                    `PDFs up to ${formatCount(plan.maxPages)} pages`,
                   ]}
                 />
               </div>
@@ -138,7 +177,7 @@ export function UploadPanel({
                 focusableWhenDisabled
                 aria-describedby={buttonHint ? hintId : undefined}
               >
-                Choose a PDF
+                Choose a file
               </Button>
               {buttonHint && (
                 <p id={hintId} className="type-ui-sm text-muted-foreground">
@@ -154,6 +193,24 @@ export function UploadPanel({
       {dropProblem && !working && (
         <div role="alert">
           <StatusLine tone="danger">{dropProblem}</StatusLine>
+        </div>
+      )}
+      {importer.error && !importing && (
+        <div role="alert" className="type-ui-sm text-foreground">
+          <ImportErrorMessage error={importer.error} onRetry={importer.retry} />
+        </div>
+      )}
+      {importer.added && !importing && (
+        <div role="status">
+          <StatusLine tone="verified">
+            Added {importer.added.label}. It is being read now and shows in the list below.{" "}
+            <Link
+              href={workspaceHref("chat", importer.added.documentId)}
+              className="text-link underline underline-offset-3 hover:decoration-2"
+            >
+              Open it
+            </Link>
+          </StatusLine>
         </div>
       )}
 
