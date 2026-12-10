@@ -3,6 +3,12 @@
 @import "shadcn/tailwind.css";
 
 /*
+ * Light only. `dark:` is pointed at a class nothing sets, so no dark style can switch on from the
+ * operating system's setting (including the one inside shadcn's `shimmer`). Do not use `dark:`.
+ */
+@custom-variant dark (&:where(.sl-never-dark, .sl-never-dark *));
+
+/*
  * SourceLens design system. docs/DESIGN.md is the contract; this file is its only implementation.
  * Light only. Components use the tokens below: no hex value appears anywhere else in apps/web.
  */
@@ -13,30 +19,31 @@
   color-scheme: light;
 
   /* Brand anchors (ViralLens) */
-  --paper: #FFF9EE; /* cream: page background */
+  --paper: #fff9ee; /* cream: page background */
   --ink: #191919; /* text */
-  --indigo: #3201C6; /* action */
-  --violet: #7C2AE8; /* rare accent */
-  --coral: #FB6443; /* evidence */
+  --indigo: #3201c6; /* action */
+  --violet: #7c2ae8; /* rare accent */
+  --coral: #fb6443; /* evidence */
   --midnight: #090331; /* inverse band */
 
   /* Derived */
-  --surface: #FFFFFF; /* PDF page, inputs, popovers */
-  --canvas: #F1ECE1; /* ink 6% in paper: the well behind the PDF */
-  --rule: #E3DED4; /* ink 12%: hairlines */
-  --rule-strong: #8C8984; /* ink 50%: borders that carry meaning */
-  --ink-muted: #5E5C59; /* ink 70%: secondary text */
-  --ink-subtle: #75736E; /* ink 60%: placeholders, on paper or white only */
-  --indigo-hover: #2B01A8;
-  --indigo-wash: #EFE5EB; /* indigo 8% in paper: selected row, active citation */
-  --coral-ink: #B0462F; /* coral darkened 30%: the only coral that may be text */
-  --coral-wash: #FFE7D9;
+  --surface: #ffffff; /* PDF page, inputs, popovers */
+  --canvas: #f1ece1; /* ink 6% in paper: the well behind the PDF */
+  --rule: #e3ded4; /* ink 12%: hairlines */
+  --rule-strong: #8c8984; /* ink 50%: borders that carry meaning */
+  --ink-muted: #5e5c59; /* ink 70%: secondary text */
+  --ink-subtle: #75736e; /* ink 60%: placeholders, on paper or white only */
+  --indigo-hover: #2b01a8;
+  --indigo-wash: #efe5eb; /* indigo 8% in paper: selected row, active citation */
+  --coral-ink: #b0462f; /* coral darkened 30%: the only coral that may be text */
+  --coral-wash: #ffe7d9;
   --mark: rgb(251 100 67 / 0.35); /* highlighter; mix-blend-mode: multiply */
+  --selection: #cdd1ec; /* not in DESIGN.md: indigo 20% in paper (oklab), text selection only */
 
   /* Status (always with an icon and words) */
-  --verified: #17663F;
-  --caution: #8A5A00;
-  --danger: #B3261E;
+  --verified: #17663f;
+  --caution: #8a5a00;
+  --danger: #b3261e;
 
   /* shadcn mapping */
   --background: var(--paper);
@@ -46,7 +53,7 @@
   --popover: var(--surface);
   --popover-foreground: var(--ink);
   --primary: var(--indigo);
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #ffffff;
   --secondary: var(--canvas);
   --secondary-foreground: var(--ink);
   --muted: var(--canvas);
@@ -54,7 +61,7 @@
   --accent: var(--indigo-wash);
   --accent-foreground: var(--ink);
   --destructive: var(--danger);
-  --destructive-foreground: #FFFFFF;
+  --destructive-foreground: #ffffff;
   --border: var(--rule);
   --input: var(--rule-strong);
   --ring: var(--indigo);
@@ -76,6 +83,7 @@
  */
 @theme {
   --color-*: initial;
+  /* biome-ignore lint/correctness/noMissingVarFunction: a Tailwind namespace reset, not a read of --radius. */
   --radius-*: initial;
   --shadow-*: initial;
   --inset-shadow-*: initial;
@@ -468,9 +476,9 @@
     outline-offset: 2px;
   }
 
+  /* Selection is indigo (DESIGN.md section 1, rule 1). Ink on it is 11.6:1. */
   ::selection {
-    background-color: var(--indigo-wash);
-    background-color: color-mix(in oklab, var(--indigo) 20%, var(--paper));
+    background-color: var(--selection);
     color: var(--ink);
   }
 }
@@ -520,7 +528,9 @@
   font-weight: 500;
 }
 
-[data-sonner-toaster] [data-sonner-toast] :is([data-button], [data-cancel], [data-close-button]):focus-visible {
+[data-sonner-toaster]
+  [data-sonner-toast]
+  :is([data-button], [data-cancel], [data-close-button]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   box-shadow: none;
@@ -528,6 +538,7 @@
 
 /* ---------- 8. Reduced motion (DESIGN.md 7.1). Motion components follow <MotionConfig reducedMotion="user">. ---------- */
 
+/* biome-ignore-start lint/complexity/noImportantStyles: the reduced-motion reset must beat every component and library transition. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -538,3 +549,4 @@
     scroll-behavior: auto !important;
   }
 }
+/* biome-ignore-end lint/complexity/noImportantStyles: end of the reduced-motion reset. */
