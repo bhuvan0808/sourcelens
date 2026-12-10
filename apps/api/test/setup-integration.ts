@@ -1,11 +1,11 @@
-// Loads the local Supabase settings written by scripts/write-local-env.mjs. Integration tests
+// Loads the local Supabase settings written by scripts/write-local-env.ts. Integration tests
 // never run against a hosted project: they refuse any URL that is not local.
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const envFile = resolve(import.meta.dirname, "../../../.env.local");
 if (!existsSync(envFile)) {
-  throw new Error("Run `npx supabase start` and `node scripts/write-local-env.mjs` first.");
+  throw new Error("Run `npx supabase start` and `node scripts/write-local-env.ts` first.");
 }
 process.loadEnvFile(envFile);
 
