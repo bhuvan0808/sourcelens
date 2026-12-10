@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageContainer, PageHeader } from "@/components/common/page-header";
-import { SectionHeading } from "@/components/common/rule";
 import { AnswerFlowDiagram } from "@/components/marketing/answer-flow-diagram";
 import { ANSWER_STEPS } from "@/components/marketing/answer-steps";
 import { type RuledItem, RuledList } from "@/components/marketing/ruled-list";
+import { SectionTitle } from "@/components/marketing/section-title";
 import { type StepItem, StepList } from "@/components/marketing/step-list";
 import { formatCount } from "@/lib/format";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     "How SourceLens reads your PDFs, finds passages and checks every sentence before showing it.",
 };
 
-const LINK = "text-primary underline decoration-1 underline-offset-3 hover:decoration-2";
+const LINK = "text-link underline decoration-1 underline-offset-3 hover:decoration-2";
 
 const ANSWER_LIST: readonly StepItem[] = ANSWER_STEPS.map((step) => ({
   title: step.title,
@@ -126,6 +126,7 @@ export default function HowItWorksPage() {
   return (
     <PageContainer>
       <PageHeader
+        className="border-b-0 pb-0"
         eyebrow="How it works"
         title="Every sentence is checked before you see it"
         description="SourceLens finds the passages that answer your question, drafts an answer from them and checks every sentence before showing it. When the checks fail, it says so instead of guessing."
@@ -133,29 +134,25 @@ export default function HowItWorksPage() {
 
       <section aria-labelledby="answer" className="mt-10">
         {/* The header's rule already sits directly above this first section. */}
-        <SectionHeading number="01" id="answer" className="border-t-0 pt-0">
-          From question to answer
-        </SectionHeading>
+        <SectionTitle id="answer">From question to answer</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
           A question passes through ten steps. Code runs seven of them. A model runs the other
           three, and none of the three can choose what happens next. While it runs you see each step
           and its counts; the answer appears only at the end.
         </p>
         <div className="mt-8 grid gap-10 lg:grid-cols-12 lg:gap-12">
-          <AnswerFlowDiagram className="self-start lg:sticky lg:top-8 lg:col-span-5 lg:col-start-8 lg:row-start-1" />
+          <AnswerFlowDiagram className="self-start lg:sticky lg:top-20 lg:col-span-5 lg:col-start-8 lg:row-start-1" />
           <StepList steps={ANSWER_LIST} className="lg:col-span-7 lg:col-start-1 lg:row-start-1" />
         </div>
       </section>
 
       <section aria-labelledby="checks" className="mt-16">
-        <SectionHeading number="02" id="checks">
-          Three checks, and why
-        </SectionHeading>
+        <SectionTitle id="checks">Three checks, and why</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
           A citation proves that a passage exists, not that it says what the sentence claims. So
           each sentence passes three checks, and each one catches what the others miss.
         </p>
-        <RuledList items={CHECKS} className="mt-6" />
+        <RuledList items={CHECKS} className="mt-6 lg:grid-cols-3" />
 
         <h3 className="mt-12 type-title text-foreground">Why no answer beats a wrong one</h3>
         <div className="mt-4 flex max-w-measure flex-col gap-4 type-reading text-muted-foreground">
@@ -178,9 +175,7 @@ export default function HowItWorksPage() {
       </section>
 
       <section aria-labelledby="ingestion" className="mt-16">
-        <SectionHeading number="03" id="ingestion">
-          From PDF to passages
-        </SectionHeading>
+        <SectionTitle id="ingestion">From PDF to passages</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
           Uploading a PDF starts a job that runs in short steps and picks up from its last
           checkpoint if it is interrupted. When you replace a document, the current version keeps
@@ -190,20 +185,20 @@ export default function HowItWorksPage() {
           <StepList steps={INGEST_LIST} className="lg:col-span-7" />
           <aside
             aria-labelledby="version-states"
-            className="self-start border-t border-rule-strong pt-5 lg:col-span-5"
+            className="self-start rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-20 lg:col-span-5"
           >
-            <h3 id="version-states" className="type-label text-muted-foreground">
+            <h3 id="version-states" className="type-title text-foreground">
               A version’s life
             </h3>
             <ol className="mt-4">
               {VERSION_STATES.map((item) => (
                 <li
                   key={item.state}
-                  className="relative grid grid-cols-[1.5rem_minmax(0,1fr)] pb-4 before:absolute before:top-2 before:-bottom-2 before:left-[4.5px] before:w-px before:bg-rule-strong last:pb-0 last:before:hidden"
+                  className="relative grid grid-cols-[1.5rem_minmax(0,1fr)] pb-4 before:absolute before:top-2 before:-bottom-2 before:left-[4.5px] before:w-px before:bg-border-strong last:pb-0 last:before:hidden"
                 >
                   <span
                     aria-hidden="true"
-                    className="relative mt-1 size-2.5 border border-rule-strong bg-background"
+                    className="relative mt-1 size-2.5 rounded-full border border-border-strong bg-card"
                   />
                   <div className="min-w-0">
                     <p className="type-ui font-medium text-foreground">{item.state}</p>
@@ -221,13 +216,11 @@ export default function HowItWorksPage() {
       </section>
 
       <section aria-labelledby="never" className="mt-16">
-        <SectionHeading number="04" id="never">
-          What a model never does
-        </SectionHeading>
+        <SectionTitle id="never">What a model never does</SectionTitle>
         <RuledList items={NEVER} className="mt-6" />
       </section>
 
-      <p className="mt-16 border-t border-rule pt-4 type-ui text-muted-foreground">
+      <p className="mt-16 rounded-2xl border border-border bg-card px-5 py-4 type-ui text-muted-foreground">
         Read next:{" "}
         <Link href="/privacy" className={LINK}>
           what happens to your documents

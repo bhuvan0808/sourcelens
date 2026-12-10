@@ -37,6 +37,7 @@ function AccountOverview({ onDeleted }: { onDeleted: () => void }) {
   return (
     <PageContainer>
       <PageHeader
+        className="border-b-0 pb-0"
         title="Account"
         description={
           <>
@@ -50,23 +51,18 @@ function AccountOverview({ onDeleted }: { onDeleted: () => void }) {
         You are offline. Your figures will update when the connection returns.
       </OfflineNotice>
 
-      <div className="mt-10 flex flex-col gap-14">
+      <div className="mt-8 grid max-w-3xl gap-6">
         <UsageSection
           usage={usage.data}
           error={usage.error}
           isPending={usage.isPending}
           onRetry={() => void usage.refetch()}
-          number="01"
           isGuest={viewer.isGuest}
           keepWorkspaceId={viewer.isGuest ? KEEP_WORKSPACE_ID : undefined}
         />
-        <ProvidersSection usage={usage.data} number="02" />
-        {viewer.isGuest && <KeepWorkspaceSection number="03" headingId={KEEP_WORKSPACE_ID} />}
-        <DeleteAccountSection
-          number={viewer.isGuest ? "04" : "03"}
-          viewer={viewer}
-          onDeleted={onDeleted}
-        />
+        <ProvidersSection usage={usage.data} />
+        {viewer.isGuest && <KeepWorkspaceSection headingId={KEEP_WORKSPACE_ID} />}
+        <DeleteAccountSection viewer={viewer} onDeleted={onDeleted} />
       </div>
     </PageContainer>
   );

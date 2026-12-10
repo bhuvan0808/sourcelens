@@ -2,6 +2,7 @@
 
 import type { DocumentDetail, DocumentSummary, VersionSummary } from "@sourcelens/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 
@@ -117,15 +118,15 @@ export function DeleteDocumentDialog({
               </AlertDialogDescription>
             </AlertDialogHeader>
 
-            <ul className="flex flex-col border-y border-rule type-ui text-foreground">
-              <li className="border-b border-rule py-2">{versionsPhrase(scope.versions)}</li>
-              <li className="border-b border-rule py-2">
+            <ul className="flex flex-col rounded-xl border border-border bg-muted px-4 type-ui text-foreground">
+              <li className="border-b border-border py-2.5">{versionsPhrase(scope.versions)}</li>
+              <li className="border-b border-border py-2.5">
                 {scope.pages !== null
                   ? `${pluralize(scope.pages, "page")} and every passage indexed from them`
                   : "Every page and passage indexed from it"}
               </li>
-              <li className="border-b border-rule py-2">Its brief</li>
-              <li className="py-2">Every saved answer that cited it</li>
+              <li className="border-b border-border py-2.5">Its brief</li>
+              <li className="py-2.5">Every saved answer that cited it</li>
             </ul>
 
             <p className="type-ui-sm text-muted-foreground">
@@ -145,6 +146,7 @@ export function DeleteDocumentDialog({
                 disabled={pending}
                 onClick={() => remove.mutate(document.id)}
               >
+                <Trash2Icon aria-hidden="true" data-icon="inline-start" />
                 {pending ? "Deleting" : "Delete permanently"}
               </AlertDialogAction>
             </AlertDialogFooter>

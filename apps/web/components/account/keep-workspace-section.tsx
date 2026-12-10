@@ -1,10 +1,10 @@
 "use client";
 
 import { PLAN_LIMITS } from "@sourcelens/shared";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, ShieldCheckIcon } from "lucide-react";
 import { useState } from "react";
 
-import { SectionHeading } from "@/components/common/rule";
+import { SettingsCard } from "@/components/account/settings-card";
 import { Button } from "@/components/ui/button";
 import { AuthActionError, linkGoogle } from "@/lib/auth/client";
 import { formatCount } from "@/lib/format";
@@ -13,7 +13,7 @@ import { formatCount } from "@/lib/format";
  * Guests only: link a Google account so the workspace is kept (it leaves for Google and comes
  * back here). The guest session's documents, conversations and receipts stay as they are.
  */
-export function KeepWorkspaceSection({ number, headingId }: { number: string; headingId: string }) {
+export function KeepWorkspaceSection({ headingId }: { headingId: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,10 +34,7 @@ export function KeepWorkspaceSection({ number, headingId }: { number: string; he
   };
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-6">
-      <SectionHeading number={number} id={headingId}>
-        Keep this workspace
-      </SectionHeading>
+    <SettingsCard id={headingId} title="Keep this workspace" icon={ShieldCheckIcon}>
       <div className="flex max-w-measure flex-col items-start gap-4">
         <p className="type-reading text-foreground">
           This is a guest workspace. It is deleted {PLAN_LIMITS.guest.workspaceDays} days after it
@@ -52,12 +49,12 @@ export function KeepWorkspaceSection({ number, headingId }: { number: string; he
           {pending ? "Opening Google" : "Link a Google account"}
         </Button>
         {error && (
-          <p role="alert" className="flex items-start gap-1.5 type-ui-sm text-danger">
+          <p role="alert" className="flex items-start gap-1.5 type-ui-sm text-status-error">
             <CircleAlertIcon aria-hidden="true" className="mt-px size-4 shrink-0" />
             <span className="min-w-0">{error}</span>
           </p>
         )}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

@@ -2,9 +2,10 @@
 
 import type { DocumentSummary } from "@sourcelens/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Trash2Icon } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 
-import { SectionHeading } from "@/components/common/rule";
+import { SettingsCard } from "@/components/account/settings-card";
 import { InlineError } from "@/components/library/inline-error";
 import {
   AlertDialog,
@@ -106,14 +107,14 @@ function DeleteAccountDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <ul className="flex flex-col border-y border-rule type-ui text-foreground">
-            <li className="border-b border-rule py-2">{documentsLine(documentList)}</li>
-            <li className="border-b border-rule py-2">
+          <ul className="flex flex-col border-y border-border type-ui text-foreground">
+            <li className="border-b border-border py-2">{documentsLine(documentList)}</li>
+            <li className="border-b border-border py-2">
               {conversationCount !== undefined
                 ? `${pluralize(conversationCount, "conversation")} and every saved answer in them`
                 : "Your conversations and every saved answer in them"}
             </li>
-            <li className="border-b border-rule py-2">
+            <li className="border-b border-border py-2">
               Your settings, usage records and deletion receipts
             </li>
             <li className="py-2 wrap-anywhere">
@@ -161,6 +162,7 @@ function DeleteAccountDialog({
               disabled={!ready || pending}
               focusableWhenDisabled
             >
+              <Trash2Icon aria-hidden="true" data-icon="inline-start" />
               {pending ? "Deleting your account" : "Delete account permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -175,28 +177,24 @@ function DeleteAccountDialog({
  * DELETE /account. `onDeleted` swaps the page for the confirmation, which signs this browser out.
  */
 export function DeleteAccountSection({
-  number,
   viewer,
   onDeleted,
 }: {
-  number: string;
   viewer: Viewer;
   onDeleted: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <section aria-labelledby="delete-account-title" className="flex flex-col gap-6">
-      <SectionHeading number={number} id="delete-account-title">
-        Delete your account
-      </SectionHeading>
+    <SettingsCard id="delete-account-title" title="Delete your account" icon={Trash2Icon}>
       <div className="flex max-w-measure flex-col items-start gap-4">
         <p className="type-ui text-muted-foreground">
           Removes everything in this account: documents with every version, file, page and passage,
           conversations and saved answers, settings, usage records and receipts. Then the account
           itself is deleted. It cannot be undone.
         </p>
-        <Button variant="outline" onClick={() => setOpen(true)}>
+        <Button variant="destructive" onClick={() => setOpen(true)}>
+          <Trash2Icon aria-hidden="true" data-icon="inline-start" />
           Delete account
         </Button>
       </div>
@@ -206,6 +204,6 @@ export function DeleteAccountSection({
         viewer={viewer}
         onDeleted={onDeleted}
       />
-    </section>
+    </SettingsCard>
   );
 }

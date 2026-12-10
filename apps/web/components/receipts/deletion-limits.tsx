@@ -31,12 +31,15 @@ export function DeletionLimits({
 }) {
   return (
     <section aria-labelledby={headingId} className={cn("flex flex-col gap-4", className)}>
-      <h2 id={headingId} className="type-label text-muted-foreground">
+      <h2 id={headingId} className="type-title text-foreground">
         What deletion cannot reach
       </h2>
-      <ul className="flex flex-col border-t border-rule">
+      <ul className="flex flex-col">
         {LIMITS.map((item) => (
-          <li key={item.lead} className="border-b border-rule py-3 type-ui text-muted-foreground">
+          <li
+            key={item.lead}
+            className="border-b border-border py-3 type-ui text-muted-foreground first:pt-0"
+          >
             <span className="font-medium text-foreground">{item.lead}</span> {item.text}
           </li>
         ))}

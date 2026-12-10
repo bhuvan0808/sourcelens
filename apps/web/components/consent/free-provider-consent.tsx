@@ -50,13 +50,13 @@ export function ProviderTerms({
   className?: string;
 }) {
   return (
-    <ul className={cn("flex flex-col border-t border-rule", className)}>
+    <ul className={cn("flex flex-col border-t border-border", className)}>
       {lines.map((line) => {
         const cut = line.indexOf(". ");
         const name = cut > 0 ? line.slice(0, cut + 1) : line;
         const terms = cut > 0 ? line.slice(cut + 2) : "";
         return (
-          <li key={line} className="border-b border-rule py-2.5 type-ui text-muted-foreground">
+          <li key={line} className="border-b border-border py-2.5 type-ui text-muted-foreground">
             <span className="font-medium text-foreground">{name}</span> {terms}
           </li>
         );
@@ -165,7 +165,7 @@ export function FreeProviderConsentDialog({
         </div>
 
         {geminiOffered ? (
-          <div className="flex flex-col gap-3 border-t border-rule pt-4">
+          <div className="flex flex-col gap-3 border-t border-border pt-4">
             <h3 className="type-ui font-medium text-foreground">{GEMINI_CONSENT_TEXT.title}</h3>
             <p className="type-ui text-muted-foreground">{GEMINI_CONSENT_TEXT.body}</p>
             <div className="flex items-center gap-3">

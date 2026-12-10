@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 import { SignInPanel } from "@/app/sign-in/sign-in-panel";
 import { MarketingHeader } from "@/components/shell/marketing-header";
-import { SiteFooter } from "@/components/shell/site-footer";
 import { parseAuthErrorCode } from "@/lib/auth/messages";
 import { type SignInMethod, safeNextPath } from "@/lib/auth/paths";
 import { getViewer } from "@/lib/auth/server";
@@ -17,6 +16,10 @@ function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+/**
+ * Sign in: one centred card on night, under the public top bar. After sign-in the person goes to
+ * `next` when it is a safe same-site path, else to "/" (lib/auth/paths.ts).
+ */
 export default async function SignInPage({
   searchParams,
 }: {
@@ -33,26 +36,15 @@ export default async function SignInPage({
   if (viewer && !error) redirect(next);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-background">
       <MarketingHeader />
-      <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-        <div className="mx-auto grid w-full max-w-page gap-12 px-gutter py-14 md:grid-cols-12 md:py-20">
-          <div className="md:col-span-6 lg:col-span-7">
-            <p className="mb-4 type-label text-muted-foreground">Sign in</p>
-            <h1 className="type-display text-foreground">
-              Ask your documents. Check every answer.
-            </h1>
-            <p className="mt-5 max-w-measure type-reading text-muted-foreground">
-              Each sentence SourceLens writes is checked against the passage it cites, and each
-              citation opens the page it came from. Only your account can open your documents.
-            </p>
-          </div>
-          <div className="md:col-span-6 lg:col-span-5">
-            <SignInPanel next={next} method={method} error={error} signedIn={viewer !== null} />
-          </div>
-        </div>
+      <main
+        id="main"
+        tabIndex={-1}
+        className="flex flex-1 items-start justify-center px-gutter py-10 focus:outline-none sm:items-center sm:py-16"
+      >
+        <SignInPanel next={next} method={method} error={error} signedIn={viewer !== null} />
       </main>
-      <SiteFooter />
     </div>
   );
 }

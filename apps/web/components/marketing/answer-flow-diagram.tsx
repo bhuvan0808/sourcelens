@@ -34,14 +34,14 @@ const DESCRIPTION = [
 
 export function AnswerFlowDiagram({ className }: { className?: string }) {
   return (
-    <figure className={cn("max-w-lg border-t border-rule-strong pt-5", className)}>
+    <figure className={cn("max-w-lg rounded-2xl border border-border bg-card p-5", className)}>
       <div
         role="img"
         aria-label={DESCRIPTION}
         className="relative grid grid-cols-[1.5rem_minmax(0,1fr)_auto_7rem] gap-x-3"
       >
         {/* The spine, from the centre of the first node to the centre of the last. */}
-        <span className="absolute top-5 bottom-5 left-3 w-px -translate-x-1/2 bg-rule-strong" />
+        <span className="absolute top-5 bottom-5 left-3 w-px -translate-x-1/2 bg-border-strong" />
 
         {ANSWER_STEPS.map((step, index) => (
           <Fragment key={step.id}>
@@ -51,8 +51,8 @@ export function AnswerFlowDiagram({ className }: { className?: string }) {
             >
               <span
                 className={cn(
-                  "relative size-2.5 border",
-                  step.layer ? "border-ink bg-ink" : "border-rule-strong bg-background",
+                  "relative size-2.5 rounded-full border",
+                  step.layer ? "border-primary bg-primary" : "border-border-strong bg-card",
                 )}
               />
             </span>
@@ -83,8 +83,8 @@ export function AnswerFlowDiagram({ className }: { className?: string }) {
         </span>
 
         <span style={{ gridRow: `${LOOP_FROM} / ${LOOP_TO + 1}` }} className="relative col-start-4">
-          <span className="absolute top-5 bottom-5 left-0 w-3 border-y border-r border-rule-strong" />
-          <span className="absolute top-5 left-0 size-0 -translate-x-full -translate-y-1/2 border-y-4 border-r-[6px] border-y-transparent border-r-rule-strong" />
+          <span className="absolute top-5 bottom-5 left-0 w-3 border-y border-r border-border-strong" />
+          <span className="absolute top-5 left-0 size-0 -translate-x-full -translate-y-1/2 border-y-4 border-r-[6px] border-y-transparent border-r-border-strong" />
           <span className="absolute top-1/2 left-5 -translate-y-1/2">
             <span className="block type-label text-muted-foreground">Round 2</span>
             <span className="block type-meta text-muted-foreground">at most once</span>
@@ -92,10 +92,10 @@ export function AnswerFlowDiagram({ className }: { className?: string }) {
         </span>
       </div>
 
-      <figcaption className="mt-5 border-t border-rule pt-3">
+      <figcaption className="mt-5 border-t border-border pt-3">
         <p className="type-ui-sm text-muted-foreground">
-          Code decides which step runs next. The filled squares are the three checks; nothing is
-          shown until all three pass.
+          Code decides which step runs next. The filled dots are the three checks; nothing is shown
+          until all three pass.
         </p>
         <MonoMeta
           className="mt-1"

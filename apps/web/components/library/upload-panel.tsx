@@ -8,7 +8,6 @@ import { useCallback, useId, useState } from "react";
 import { type FileRejection, useDropzone } from "react-dropzone";
 
 import { MonoMeta } from "@/components/common/mono-meta";
-import { SectionHeading } from "@/components/common/rule";
 import { StatusLine } from "@/components/common/status-line";
 import { isWorking, UploadStatus } from "@/components/library/upload-status";
 import {
@@ -25,8 +24,8 @@ const UPLOADS_PAUSED =
   "Uploads are paused for everyone because shared storage is nearly full. Reading, asking and deleting still work.";
 
 /**
- * "Add a document": a drop target with a file button (PDF only), the plan's limits, and the
- * upload's progress, questions and result in place. Checks run before anything is sent
+ * The library's drop target for PDFs (other sources come in through "Add"): a file button, the
+ * plan's limits and usage, and the upload's progress, questions and result in place. Checks run before anything is sent
  * (`useLibraryUpload`); the API checks again.
  */
 export function UploadPanel({
@@ -34,14 +33,14 @@ export function UploadPanel({
   usage,
   isGuest,
   ready,
-  number,
+  className,
 }: {
   upload: LibraryUpload;
   usage: Usage | undefined;
   isGuest: boolean;
   /** False until the document list has loaded, so a new-version match can be found. */
   ready: boolean;
-  number: string;
+  className?: string;
 }) {
   const headingId = useId();
   const hintId = useId();
@@ -86,10 +85,10 @@ export function UploadPanel({
   else if (upload.busy) buttonHint = "Finish the current upload first.";
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-5">
-      <SectionHeading number={number} id={headingId}>
-        Add a document
-      </SectionHeading>
+    <section aria-labelledby={headingId} className={cn("flex flex-col gap-3", className)}>
+      <h2 id={headingId} className="sr-only">
+        Add a PDF
+      </h2>
 
       {paused && (
         <StatusLine tone="caution" icon={PauseIcon}>
@@ -100,9 +99,9 @@ export function UploadPanel({
       <div
         {...getRootProps({
           className: cn(
-            "border border-dashed border-rule-strong bg-surface p-5 md:p-6",
-            isDragActive && !isDragReject && "border-solid border-primary bg-accent",
-            isDragActive && isDragReject && "border-solid border-danger",
+            "rounded-2xl border-[1.5px] border-dashed border-primary-border dropzone-fill px-4 py-4 transition-colors duration-150 sm:px-5",
+            isDragActive && !isDragReject && "border-solid border-ring bg-primary-soft",
+            isDragActive && isDragReject && "border-solid border-status-error",
             (paused || !ready) && "bg-transparent",
           ),
         })}
@@ -111,18 +110,20 @@ export function UploadPanel({
         {working ? (
           <UploadStatus upload={upload} origin={PANEL} />
         ) : (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <FileUpIcon
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
                 aria-hidden="true"
-                className="mt-0.5 size-5 shrink-0 text-muted-foreground"
-              />
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-foreground"
+              >
+                <FileUpIcon className="size-5" />
+              </span>
               <div className="min-w-0">
                 <p className="type-ui font-medium text-foreground">{prompt}</p>
                 <MonoMeta
-                  className="mt-1"
+                  className="mt-0.5"
                   items={[
-                    "PDF only",
+                    "PDF only here; other sources from Add",
                     `up to ${formatBytes(plan.maxFileBytes)}`,
                     `${formatCount(plan.maxPages)} pages`,
                   ]}
@@ -131,6 +132,7 @@ export function UploadPanel({
             </div>
             <div className="flex flex-col items-start gap-1 sm:items-end">
               <Button
+                variant="outline"
                 onClick={open}
                 disabled={disabled}
                 focusableWhenDisabled
@@ -173,7 +175,7 @@ export function UploadPanel({
               upload a new version of one you have, or{" "}
               <Link
                 href="/account#keep-workspace-title"
-                className="text-primary underline underline-offset-3 hover:decoration-2"
+                className="text-link underline underline-offset-3 hover:decoration-2"
               >
                 link a Google account
               </Link>{" "}

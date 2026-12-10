@@ -93,7 +93,7 @@ export function ReceiptScreen({ id }: { id: string }) {
   let body: ReactNode;
   if (receipt) {
     body = (
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:gap-16">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:gap-10">
         <div className="flex flex-col gap-6">
           <div role="status" aria-live="polite">
             <StatusSummary receipt={receipt} now={query.dataUpdatedAt} />
@@ -111,7 +111,7 @@ export function ReceiptScreen({ id }: { id: string }) {
             ))}
           <ReceiptSlip receipt={receipt} headingId="receipt-slip-title" />
         </div>
-        <DeletionLimits className="lg:pt-1" />
+        <DeletionLimits className="self-start rounded-2xl border border-border bg-card p-5 sm:p-6" />
       </div>
     );
   } else if (query.isPending) {
@@ -137,6 +137,7 @@ export function ReceiptScreen({ id }: { id: string }) {
   return (
     <PageContainer>
       <PageHeader
+        className="border-b-0 pb-0"
         eyebrow="Receipts"
         title="Deletion receipt"
         description="What was removed and when. A receipt keeps counts and times only, never a title or any content."
@@ -149,7 +150,7 @@ export function ReceiptScreen({ id }: { id: string }) {
       <OfflineNotice className="mt-6">
         You are offline. This receipt will update when the connection returns.
       </OfflineNotice>
-      <div className="mt-10">{body}</div>
+      <div className="mt-8">{body}</div>
     </PageContainer>
   );
 }

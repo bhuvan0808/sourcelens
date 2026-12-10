@@ -2,13 +2,12 @@
 
 import NumberFlow from "@number-flow/react";
 import { PLAN_LIMITS, type Usage } from "@sourcelens/shared";
-import { PauseIcon } from "lucide-react";
+import { GaugeIcon, PauseIcon } from "lucide-react";
 import type { ReactNode } from "react";
-
+import { SettingsCard } from "@/components/account/settings-card";
 import { ErrorState } from "@/components/common/error-state";
 import { LoadingRows } from "@/components/common/loading-rows";
 import { MonoMeta } from "@/components/common/mono-meta";
-import { SectionHeading } from "@/components/common/rule";
 import { StatusLine } from "@/components/common/status-line";
 import { formatBytes, formatCount, formatDate, pluralize } from "@/lib/format";
 
@@ -44,7 +43,7 @@ function LedgerRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1.5 border-b border-rule py-4">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1.5 border-b border-border py-4">
       <dt className="type-ui font-medium text-foreground">{label}</dt>
       <dd className="text-right type-meta text-foreground">
         <span className="sr-only">{spoken}</span>
@@ -65,7 +64,7 @@ function UsageLedger({ usage }: { usage: Usage }) {
   const documentsFull = usage.documents >= usage.documentsLimit;
 
   return (
-    <dl className="flex flex-col border-t border-rule">
+    <dl className="flex flex-col border-t border-border">
       <LedgerRow
         label="Questions today"
         spoken={`${formatCount(usage.questionsUsed)} of ${formatCount(usage.questionsLimit)} used`}
@@ -130,7 +129,6 @@ export function UsageSection({
   error,
   isPending,
   onRetry,
-  number,
   isGuest,
   keepWorkspaceId,
 }: {
@@ -138,7 +136,6 @@ export function UsageSection({
   error: unknown;
   isPending: boolean;
   onRetry: () => void;
-  number: string;
   isGuest: boolean;
   /** The guest "keep this workspace" heading, linked from the expiry note. */
   keepWorkspaceId?: string;
@@ -163,10 +160,7 @@ export function UsageSection({
   }
 
   return (
-    <section aria-labelledby="usage-title" className="flex flex-col gap-6">
-      <SectionHeading number={number} id="usage-title">
-        Today
-      </SectionHeading>
+    <SettingsCard id="usage-title" title="Today" icon={GaugeIcon}>
       <div className="flex max-w-measure flex-col gap-4">
         {body}
         {isGuest && (
@@ -176,7 +170,7 @@ export function UsageSection({
             {keepWorkspaceId && (
               <a
                 href={`#${keepWorkspaceId}`}
-                className="text-primary underline decoration-1 underline-offset-3 hover:decoration-2"
+                className="text-link underline decoration-1 underline-offset-3 hover:decoration-2"
               >
                 Keep this one
               </a>
@@ -184,6 +178,6 @@ export function UsageSection({
           </p>
         )}
       </div>
-    </section>
+    </SettingsCard>
   );
 }

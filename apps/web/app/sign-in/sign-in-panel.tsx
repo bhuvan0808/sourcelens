@@ -2,13 +2,16 @@
 
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { PLAN_LIMITS } from "@sourcelens/shared";
+import { LockKeyholeIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { GoogleG } from "@/app/sign-in/google-g";
+import { Logo } from "@/components/brand/logo";
 import { StatusLine } from "@/components/common/status-line";
+import { DocumentLink } from "@/components/shell/document-link";
 import { Button } from "@/components/ui/button";
-import { Marker, MarkerContent } from "@/components/ui/marker";
 import { AuthActionError, signInAsGuest, signInWithGoogle } from "@/lib/auth/client";
 import { AUTH_ERROR_MESSAGES, type AuthErrorCode } from "@/lib/auth/messages";
 import type { SignInMethod } from "@/lib/auth/paths";
@@ -22,6 +25,26 @@ const user = PLAN_LIMITS.user;
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof AuthActionError ? error.message : fallback;
+}
+
+/** The card every state of the page sits in: the logo, the welcome and the actions. */
+function Shell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex w-full max-w-md flex-col gap-7 rounded-2xl border border-border bg-card p-6 shadow-raised sm:p-8">
+      <div className="flex flex-col items-center gap-5 text-center">
+        {/* The heading names SourceLens, so the logo is decorative here. */}
+        <Logo variant="on-dark" height={30} title="" />
+        <div className="flex flex-col gap-2">
+          <h1 className="type-display text-foreground">Welcome to SourceLens</h1>
+          <p className="type-ui text-foreground-soft">
+            Ask your documents. Each sentence of an answer is checked against the passage it cites,
+            and only your account can open your documents.
+          </p>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -56,16 +79,16 @@ export function SignInPanel({
 
   if (signedIn) {
     return (
-      <div className="flex flex-col items-start gap-6">
+      <Shell>
         {error && (
           <StatusLine tone="danger" as="div" className="type-ui">
             {AUTH_ERROR_MESSAGES[error]}
           </StatusLine>
         )}
-        <Button size="lg" nativeButton={false} render={<Link href={next} />}>
-          Return to your library
+        <Button size="lg" className="w-full" nativeButton={false} render={<Link href={next} />}>
+          Continue
         </Button>
-      </div>
+      </Shell>
     );
   }
 
@@ -107,57 +130,50 @@ export function SignInPanel({
   else guestStatus = "Security check passed.";
 
   return (
-    <div className="flex flex-col gap-8">
+    <Shell>
       {error && (
         <StatusLine tone="danger" as="div" className="type-ui">
           <span role="alert">{AUTH_ERROR_MESSAGES[error]}</span>
         </StatusLine>
       )}
 
-      <section aria-labelledby="sign-in-google" className="flex flex-col items-start gap-3">
-        <h2 id="sign-in-google" className="type-title text-foreground">
+      <section aria-labelledby="sign-in-google" className="flex flex-col gap-2.5">
+        <h2 id="sign-in-google" className="sr-only">
           Continue with Google
         </h2>
-        <p className="type-ui text-muted-foreground">
-          Your workspace stays until you delete it: up to {pluralize(user.maxDocuments, "document")}
-          , each up to {formatBytes(user.maxFileBytes)} and {user.maxPages} pages.
-        </p>
         <Button
           ref={googleRef}
           size="lg"
-          className="w-full sm:w-auto"
+          variant="secondary"
+          className="w-full border-border-strong"
           onClick={continueWithGoogle}
           disabled={pending !== null}
           focusableWhenDisabled
         >
+          <GoogleG className="size-5" />
           {pending === "google" ? "Opening Google" : "Continue with Google"}
         </Button>
+        <p className="text-center type-ui-sm text-muted-foreground">
+          Your workspace stays until you delete it: up to {pluralize(user.maxDocuments, "document")}
+          , each up to {formatBytes(user.maxFileBytes)} and {user.maxPages} pages.
+        </p>
       </section>
 
-      <Marker variant="separator">
-        <MarkerContent>or</MarkerContent>
-      </Marker>
+      <div className="flex items-center gap-3" role="presentation">
+        <span className="h-px flex-1 bg-border" />
+        <span className="type-ui-sm text-muted-foreground">or</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
 
-      <section aria-labelledby="sign-in-guest" className="flex flex-col items-start gap-3">
-        <h2 id="sign-in-guest" className="type-title text-foreground">
+      <section aria-labelledby="sign-in-guest" className="flex flex-col gap-2.5">
+        <h2 id="sign-in-guest" className="sr-only">
           Try as a guest
         </h2>
-        <ul className="flex list-disc flex-col gap-1 pl-5 type-ui text-muted-foreground marker:text-ink-subtle">
-          <li>
-            {pluralize(guest.maxDocuments, "document")}, each up to{" "}
-            {formatBytes(guest.maxFileBytes)} and {guest.maxPages} pages
-          </li>
-          <li>{pluralize(guest.questionsPerDay, "question")} a day</li>
-          <li>
-            Deleted {guest.workspaceDays} days after you last use it, unless you link a Google
-            account
-          </li>
-        </ul>
         <Turnstile
           ref={turnstileRef}
           siteKey={env.turnstileSiteKey}
           options={{
-            theme: "light",
+            theme: "dark",
             size: "flexible",
             appearance: "interaction-only",
             language: "en",
@@ -180,18 +196,21 @@ export function SignInPanel({
           ref={guestRef}
           variant="outline"
           size="lg"
-          className="w-full sm:w-auto"
+          className="w-full"
           onClick={continueAsGuest}
           disabled={!captchaToken || pending !== null}
           focusableWhenDisabled
         >
+          <UserRoundIcon aria-hidden="true" data-icon="inline-start" />
           {pending === "guest" ? "Starting" : "Try as guest"}
         </Button>
-        <p aria-live="polite" className="type-ui-sm text-muted-foreground">
-          {guestStatus}
+        <p className="text-center type-ui-sm text-muted-foreground">
+          {pluralize(guest.maxDocuments, "document")} up to {formatBytes(guest.maxFileBytes)} and{" "}
+          {guest.maxPages} pages each, {pluralize(guest.questionsPerDay, "question")} a day, deleted{" "}
+          {guest.workspaceDays} days after your last visit unless you link a Google account.
         </p>
-        <p className="type-meta text-muted-foreground">
-          Guest sign-in is protected by Cloudflare Turnstile.
+        <p aria-live="polite" className="text-center type-ui-sm text-foreground-soft">
+          {guestStatus}
         </p>
       </section>
 
@@ -200,6 +219,22 @@ export function SignInPanel({
           <span role="alert">{actionError}</span>
         </StatusLine>
       )}
-    </div>
+
+      <div className="flex flex-col items-center gap-1.5 border-t border-border pt-5 text-center">
+        <p className="flex items-center gap-1.5 type-meta text-muted-foreground">
+          <LockKeyholeIcon aria-hidden="true" className="size-3.5" />
+          Guest sign-in is protected by Cloudflare Turnstile.
+        </p>
+        <p className="type-ui-sm text-muted-foreground">
+          How your documents are handled:{" "}
+          <DocumentLink
+            href="/privacy"
+            className="text-link underline underline-offset-3 hover:decoration-2"
+          >
+            Privacy
+          </DocumentLink>
+        </p>
+      </div>
+    </Shell>
   );
 }

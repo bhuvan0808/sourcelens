@@ -53,6 +53,7 @@ export function AccountDeleted() {
   return (
     <PageContainer>
       <PageHeader
+        className="border-b-0 pb-0"
         eyebrow="Account"
         title={
           <span ref={headingRef} tabIndex={-1} className="outline-none">
@@ -61,7 +62,7 @@ export function AccountDeleted() {
         }
         description="Your documents stopped answering questions when you confirmed. Everything in the account is being removed now, the account itself last."
       />
-      <div className="mt-10 flex max-w-measure flex-col gap-10">
+      <div className="mt-8 flex max-w-2xl flex-col gap-6">
         <div role="status" aria-live="polite">
           {signedOut ? (
             <StatusLine tone="verified" icon={CircleCheckIcon}>
@@ -74,18 +75,24 @@ export function AccountDeleted() {
           )}
         </div>
 
-        <section aria-labelledby="deletion-steps-title" className="flex flex-col gap-4">
-          <h2 id="deletion-steps-title" className="type-label text-muted-foreground">
+        <section
+          aria-labelledby="deletion-steps-title"
+          className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
+        >
+          <h2 id="deletion-steps-title" className="type-title text-foreground">
             What happens now
           </h2>
-          <ol className="flex flex-col border-t border-rule">
+          <ol className="flex flex-col">
             {NEXT_STEPS.map((step, index) => (
               <li
                 key={step}
-                className="grid grid-cols-[2rem_minmax(0,1fr)] border-b border-rule py-3 type-ui text-foreground"
+                className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-start border-b border-border py-3 type-ui text-foreground last:border-b-0"
               >
-                <span aria-hidden="true" className="type-meta text-muted-foreground">
-                  {String(index + 1).padStart(2, "0")}
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 place-items-center rounded-full bg-primary-soft type-meta text-foreground"
+                >
+                  {index + 1}
                 </span>
                 {step}
               </li>
@@ -97,7 +104,7 @@ export function AccountDeleted() {
           </p>
         </section>
 
-        <DeletionLimits />
+        <DeletionLimits className="rounded-2xl border border-border bg-card p-5 sm:p-6" />
 
         <div>
           <Button nativeButton={false} render={<a href="/" />}>

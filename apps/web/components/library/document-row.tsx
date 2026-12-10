@@ -1,13 +1,27 @@
 "use client";
 
-import type { DocumentSummary, VersionSummary } from "@sourcelens/shared";
+import type { DocumentSummary, Folder, VersionSummary } from "@sourcelens/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { EllipsisIcon, HourglassIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { cn } from "cn";
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  EllipsisIcon,
+  ExternalLinkIcon,
+  FileUpIcon,
+  FolderIcon,
+  HourglassIcon,
+  type LucideIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { MonoMeta } from "@/components/common/mono-meta";
-import { StatusLine } from "@/components/common/status-line";
+import { MoveToFolderSubmenu } from "@/components/folders/folder-menus";
 import {
   canOpen,
   canReplace,
@@ -25,6 +39,7 @@ import {
 import { InlineError } from "@/components/library/inline-error";
 import { UploadStatus } from "@/components/library/upload-status";
 import type { LibraryUpload } from "@/components/library/use-library-upload";
+import { SOURCE_LABELS, SourceIcon } from "@/components/shell/source-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,18 +65,26 @@ export interface DocumentRowActions {
   onRetry: (doc: DocumentSummary) => void;
   /** Open the delete confirmation. */
   onDelete: (doc: DocumentSummary) => void;
+  /** "New folder" from the move menu: create a folder and file this document in it. */
+  onNewFolder: (doc: DocumentSummary) => void;
 }
 
-/** Shared by the entries and the column labels above them. */
-export const ROW_GRID =
-  "grid grid-cols-[1.75rem_minmax(0,1fr)_auto] gap-x-3 md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(13rem,19rem)_auto] md:gap-x-6";
+/** Status as a chip: an icon and words, never colour alone (status colours are not approved yet). */
+function StatusChip({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <Badge variant="secondary" className="h-6 gap-1.5 px-2.5 [&>svg]:size-3.5">
+      <Icon aria-hidden="true" />
+      {children}
+    </Badge>
+  );
+}
 
-function ReadyLine({ active }: { active: VersionSummary }) {
+function ReadyChip({ active }: { active: VersionSummary }) {
   const coverage = coverageSummary(active.coverage);
   return coverage?.warnings ? (
-    <StatusLine tone="caution">Ready with warnings</StatusLine>
+    <StatusChip icon={TriangleAlertIcon}>Ready with warnings</StatusChip>
   ) : (
-    <StatusLine tone="verified">Ready</StatusLine>
+    <StatusChip icon={CircleCheckIcon}>Ready</StatusChip>
   );
 }
 
@@ -92,7 +115,7 @@ function Failure({
   const reason = failureReason(version.errorCode, plan, version.pageCount);
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <StatusLine tone="danger">{label}</StatusLine>
+      <StatusChip icon={CircleAlertIcon}>{label}</StatusChip>
       <Detail>{reason.message}</Detail>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
@@ -120,6 +143,7 @@ function RowMenu({
   busy,
   onReplace,
   onDelete,
+  onNewFolder,
 }: {
   doc: DocumentSummary;
   openable: boolean;
@@ -127,6 +151,7 @@ function RowMenu({
   busy: boolean;
   onReplace: () => void;
   onDelete: () => void;
+  onNewFolder: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -138,11 +163,18 @@ function RowMenu({
       <DropdownMenuContent align="end" className="w-64">
         {openable && (
           <DropdownMenuLinkItem render={<Link href={workspaceHref(doc.id)} />}>
-            Open in workspace
+            <ExternalLinkIcon aria-hidden="true" />
+            Open
           </DropdownMenuLinkItem>
         )}
+        <MoveToFolderSubmenu
+          documentId={doc.id}
+          folderId={doc.folderId}
+          onNewFolder={onNewFolder}
+        />
         {replaceable && (
           <DropdownMenuItem disabled={busy} onClick={onReplace}>
+            <FileUpIcon aria-hidden="true" />
             <span className="flex flex-col">
               <span>Replace with a new version</span>
               {busy && (
@@ -151,8 +183,9 @@ function RowMenu({
             </span>
           </DropdownMenuItem>
         )}
-        {(openable || replaceable) && <DropdownMenuSeparator />}
+        <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
+          <Trash2Icon aria-hidden="true" />
           Delete permanently
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -161,23 +194,25 @@ function RowMenu({
 }
 
 /**
- * One entry of the library's contents: number, title (a link once it can be opened), version
- * chip, pages, size and date; the coverage line; status in words with an icon; and actions.
- * Every state from IMPLEMENTATION.md 14.3 that a document can be in is drawn here.
+ * One document in the library: its source icon, title (a link once it can be opened), version
+ * and sample chips, pages, size, date and folder; the coverage line; status as a chip with words;
+ * and the actions menu. Every state from IMPLEMENTATION.md 14.3 that a document can be in is
+ * drawn here.
  */
 export function DocumentRow({
   doc,
-  position,
+  folder,
   plan,
   now,
   upload,
   onReplace,
   onRetry,
   onDelete,
+  onNewFolder,
 }: DocumentRowActions & {
   doc: DocumentSummary;
-  /** 1-based place in the list. */
-  position: number;
+  /** The folder it is filed in, when the list shows every folder. */
+  folder: Folder | null;
   plan: PlanLimits;
   /** When the list was fetched; used to spot uploads nobody finished. */
   now: number;
@@ -187,7 +222,8 @@ export function DocumentRow({
   const phase = documentPhase(doc);
   const shown = shownVersion(doc);
   const openable = canOpen(doc);
-  const replaceable = canReplace(doc);
+  // Only PDFs take a new version from a file for now; other sources are imported again instead.
+  const replaceable = canReplace(doc) && doc.sourceKind === "pdf";
   const titleId = `document-${doc.id}-title`;
 
   const removeVersion = useMutation({
@@ -214,16 +250,12 @@ export function DocumentRow({
   let status: ReactNode;
   switch (phase.kind) {
     case "deleting":
-      status = (
-        <StatusLine tone="neutral" icon={Trash2Icon}>
-          Deleting
-        </StatusLine>
-      );
+      status = <StatusChip icon={Trash2Icon}>Deleting</StatusChip>;
       break;
     case "unfinished":
       status = (
         <div className="flex flex-col items-start gap-1.5">
-          <StatusLine tone="danger">Upload did not finish</StatusLine>
+          <StatusChip icon={CircleAlertIcon}>Upload did not finish</StatusChip>
           <Detail>No file arrived for this document.</Detail>
           <Button variant="link" size="sm" className="mt-1" onClick={() => onDelete(doc)}>
             Remove
@@ -234,7 +266,7 @@ export function DocumentRow({
     case "uploading":
       status = isStaleUpload(phase.version, now) ? (
         <div className="flex flex-col items-start gap-1.5">
-          <StatusLine tone="danger">Upload did not finish</StatusLine>
+          <StatusChip icon={CircleAlertIcon}>Upload did not finish</StatusChip>
           <Detail>The upload stopped before the whole file arrived.</Detail>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
@@ -252,19 +284,15 @@ export function DocumentRow({
           </div>
         </div>
       ) : (
-        <StatusLine tone="neutral" icon={UploadIcon}>
-          Uploading
-        </StatusLine>
+        <StatusChip icon={UploadIcon}>Uploading</StatusChip>
       );
       break;
     case "queued": {
       const detail = isWaiting(phase.version.progress) ? stageDetail(phase.version.progress) : null;
       status = (
-        <div className="flex flex-col gap-1">
-          <StatusLine tone="neutral" icon={HourglassIcon}>
-            Queued for indexing
-          </StatusLine>
-          {detail && <p className="pl-5.5 type-meta text-muted-foreground">{detail}</p>}
+        <div className="flex flex-col items-start gap-1.5">
+          <StatusChip icon={HourglassIcon}>Queued for indexing</StatusChip>
+          {detail && <p className="type-meta text-muted-foreground">{detail}</p>}
         </div>
       );
       break;
@@ -272,11 +300,9 @@ export function DocumentRow({
     case "indexing": {
       const detail = stageDetail(phase.version.progress);
       status = (
-        <div className="flex flex-col gap-1">
-          <StatusLine tone="neutral" icon={HourglassIcon}>
-            Indexing
-          </StatusLine>
-          {detail && <p className="pl-5.5 type-meta text-muted-foreground">{detail}</p>}
+        <div className="flex flex-col items-start gap-1.5">
+          <StatusChip icon={HourglassIcon}>Indexing</StatusChip>
+          {detail && <p className="type-meta text-muted-foreground">{detail}</p>}
         </div>
       );
       break;
@@ -295,7 +321,7 @@ export function DocumentRow({
       );
       break;
     case "ready":
-      status = <ReadyLine active={phase.active} />;
+      status = <ReadyChip active={phase.active} />;
       break;
     case "replacing": {
       const next = versionLabel(phase.pending);
@@ -305,11 +331,14 @@ export function DocumentRow({
           : null;
       status = (
         <div className="flex flex-col items-start gap-1.5">
-          <ReadyLine active={phase.active} />
-          <StatusLine tone="neutral" icon={RefreshCwIcon}>
-            Updating to {next}: {pendingStatusText(phase.pending).toLowerCase()}
-          </StatusLine>
-          {detail && <p className="pl-5.5 type-meta text-muted-foreground">{detail}</p>}
+          <ReadyChip active={phase.active} />
+          <p className="flex items-start gap-1.5 type-ui-sm text-foreground-soft">
+            <RefreshCwIcon aria-hidden="true" className="mt-px size-4 shrink-0" />
+            <span>
+              Updating to {next}: {pendingStatusText(phase.pending).toLowerCase()}
+            </span>
+          </p>
+          {detail && <p className="type-meta text-muted-foreground">{detail}</p>}
           <Detail>
             {versionLabel(phase.active)} keeps answering until {next} is ready.
           </Detail>
@@ -332,7 +361,7 @@ export function DocumentRow({
       const failed = versionLabel(phase.pending);
       status = (
         <div className="flex flex-col items-start gap-2">
-          <ReadyLine active={phase.active} />
+          <ReadyChip active={phase.active} />
           <Failure
             version={phase.pending}
             label={`${failed} failed; ${versionLabel(phase.active)} still answers`}
@@ -350,21 +379,24 @@ export function DocumentRow({
   }
 
   return (
-    <li aria-labelledby={titleId} className={`${ROW_GRID} gap-y-3 border-b border-rule py-5`}>
+    <li
+      aria-labelledby={titleId}
+      className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-x-3 gap-y-3 px-4 py-4 sm:px-5 md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(12rem,17rem)_auto] md:gap-x-5"
+    >
       <span
         aria-hidden="true"
-        className="col-start-1 row-start-1 pt-0.5 type-meta text-muted-foreground"
+        className="col-start-1 row-start-1 grid size-10 place-items-center rounded-lg border border-border bg-muted text-foreground-soft"
       >
-        {String(position).padStart(2, "0")}
+        <SourceIcon kind={doc.sourceKind} className="size-5" />
       </span>
 
-      <div className="col-start-2 row-start-1 min-w-0">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <div className="col-start-2 row-start-1 min-w-0 self-center">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 id={titleId} className="min-w-0 type-ui font-medium text-foreground wrap-anywhere">
             {openable ? (
               <Link
                 href={workspaceHref(doc.id)}
-                className="text-primary underline decoration-1 underline-offset-3 hover:decoration-2"
+                className="rounded-sm text-foreground underline-offset-3 hover:text-link hover:underline"
               >
                 {doc.title}
               </Link>
@@ -372,16 +404,24 @@ export function DocumentRow({
               doc.title
             )}
           </h3>
-          {shown && <Badge>{versionLabel(shown)}</Badge>}
+          {shown && <Badge variant="outline">{versionLabel(shown)}</Badge>}
           {phase.kind === "replacing" && <Badge variant="outline">Updating</Badge>}
-          {doc.isSample && <Badge variant="secondary">Sample</Badge>}
+          {doc.isSample && <Badge>Sample</Badge>}
         </div>
         <MonoMeta
-          className="mt-1.5"
+          className="mt-1"
           items={[
+            SOURCE_LABELS[doc.sourceKind],
             shown?.pageCount != null && pluralize(shown.pageCount, "page"),
             shown && shown.byteSize > 0 && formatBytes(shown.byteSize),
             `Updated ${formatDate(doc.updatedAt)}`,
+            folder && (
+              <span className="inline-flex items-center gap-1" key="folder">
+                <FolderIcon aria-hidden="true" className="size-3" />
+                <span className="sr-only">In the folder </span>
+                {folder.name}
+              </span>
+            ),
           ]}
         />
         {coverage && (
@@ -389,17 +429,17 @@ export function DocumentRow({
         )}
       </div>
 
-      <div className="col-span-2 col-start-2 row-start-2 min-w-0 md:col-span-1 md:col-start-3 md:row-start-1">
+      <div className="col-span-2 col-start-2 row-start-2 min-w-0 md:col-span-1 md:col-start-3 md:row-start-1 md:self-center">
         {status}
         <InlineError error={removeVersion.error} className="mt-2" />
         <UploadStatus
           upload={upload}
           origin={{ kind: "row", documentId: doc.id }}
-          className="mt-3 border-t border-rule pt-3"
+          className={cn("mt-3 border-t border-border pt-3 empty:hidden")}
         />
       </div>
 
-      <div className="col-start-3 row-start-1 -mt-1.5 md:col-start-4">
+      <div className="col-start-3 row-start-1 self-start md:col-start-4 md:self-center">
         {phase.kind !== "deleting" && (
           <RowMenu
             doc={doc}
@@ -408,6 +448,7 @@ export function DocumentRow({
             busy={upload.busy}
             onReplace={() => onReplace(doc)}
             onDelete={() => onDelete(doc)}
+            onNewFolder={() => onNewFolder(doc)}
           />
         )}
       </div>

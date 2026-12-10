@@ -40,7 +40,7 @@ function Line({ term, children }: { term: string; children: ReactNode }) {
 export function ReceiptSpecimen({ className }: { className?: string }) {
   return (
     <figure className={cn("w-full max-w-md", className)}>
-      <div className="border border-rule bg-surface px-5 py-4 type-meta text-foreground">
+      <div className="rounded-2xl border border-border bg-card px-5 py-4 type-meta text-foreground shadow-card">
         <div className="flex items-baseline justify-between gap-4">
           <p className="type-label">Deletion receipt</p>
           <p className="type-label text-muted-foreground">Example</p>

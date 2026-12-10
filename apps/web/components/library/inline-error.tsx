@@ -84,7 +84,7 @@ export function InlineError({
 
   return (
     <div role="alert" className={cn("flex flex-col items-start gap-2", className)}>
-      <p className="flex items-start gap-1.5 type-ui-sm text-danger">
+      <p className="flex items-start gap-1.5 type-ui-sm text-status-error">
         <CircleAlertIcon aria-hidden="true" className="mt-px size-4 shrink-0" />
         <span className="min-w-0">
           <span className="font-medium">{title}.</span> {message}

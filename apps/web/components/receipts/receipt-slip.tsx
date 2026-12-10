@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { CircleCheckIcon, HourglassIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Logo } from "@/components/brand/logo";
 import { Rule } from "@/components/common/rule";
 import {
   countLines,
@@ -21,7 +22,7 @@ export function ReceiptStatus({ status }: { status: Receipt["status"] }) {
     <span
       className={cn(
         "inline-flex items-center gap-1.5",
-        complete ? "text-verified" : "text-muted-foreground",
+        complete ? "text-status-success" : "text-muted-foreground",
       )}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -34,7 +35,7 @@ export function ReceiptStatus({ status }: { status: Receipt["status"] }) {
 function SlipLine({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-2">
-      <dt className="flex min-w-0 flex-1 items-baseline gap-2 text-muted-foreground after:min-w-4 after:flex-1 after:border-b after:border-dotted after:border-rule-strong after:content-['']">
+      <dt className="flex min-w-0 flex-1 items-baseline gap-2 text-muted-foreground after:min-w-4 after:flex-1 after:border-b after:border-dotted after:border-border-strong after:content-['']">
         {label}
       </dt>
       <dd className="max-w-[70%] text-right text-foreground wrap-anywhere">{children}</dd>
@@ -43,8 +44,8 @@ function SlipLine({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * A deletion receipt set like a till slip (DESIGN.md section 5, "Receipt"): Geist Mono throughout,
- * dashed rules, counts right-aligned. Counts and UTC times only; never a title or any content.
+ * A deletion receipt set like a till slip, in a card: the logo, dashed rules, counts
+ * right-aligned in tabular figures. Counts and UTC times only; never a title or any content.
  */
 export function ReceiptSlip({
   receipt,
@@ -61,10 +62,13 @@ export function ReceiptSlip({
   return (
     <article
       aria-labelledby={headingId}
-      className={cn("w-full max-w-md border border-rule bg-surface px-5 py-6 sm:px-7", className)}
+      className={cn(
+        "w-full max-w-md rounded-2xl border border-border bg-card px-5 py-6 shadow-card sm:px-7",
+        className,
+      )}
     >
-      <header className="flex flex-col items-center gap-1 text-center">
-        <p className="type-label text-foreground">SourceLens</p>
+      <header className="flex flex-col items-center gap-2 text-center">
+        <Logo variant="on-dark" height={24} />
         <h2 id={headingId} className="type-label text-muted-foreground">
           Deletion receipt
         </h2>

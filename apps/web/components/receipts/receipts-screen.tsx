@@ -2,6 +2,7 @@
 
 import type { Receipt } from "@sourcelens/shared";
 import { useQuery } from "@tanstack/react-query";
+import { ReceiptTextIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -33,33 +34,43 @@ function ReceiptRow({ receipt }: { receipt: Receipt }) {
   const titleId = `receipt-${receipt.id}`;
   const { counts } = receipt;
   return (
-    <li aria-labelledby={titleId} className="flex flex-col gap-1.5 py-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 type-meta">
-        <h2 id={titleId} className="min-w-0">
-          <Link
-            href={`/receipts/${encodeURIComponent(receipt.id)}`}
-            className="inline-flex min-h-6 items-center text-primary underline decoration-1 underline-offset-3 hover:decoration-2"
-          >
-            {kindLabel(receipt.kind)}, {formatDateTime(receipt.requestedAt)}
-          </Link>
-        </h2>
-        <ReceiptStatus status={receipt.status} />
+    <li aria-labelledby={titleId} className="flex gap-3 px-4 py-4 sm:px-5">
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-muted text-foreground-soft"
+      >
+        <ReceiptTextIcon className="size-5" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <h2 id={titleId} className="min-w-0 type-ui font-medium">
+            <Link
+              href={`/receipts/${encodeURIComponent(receipt.id)}`}
+              className="inline-flex min-h-6 items-center rounded-sm text-foreground underline-offset-3 hover:text-link hover:underline"
+            >
+              {kindLabel(receipt.kind)}, {formatDateTime(receipt.requestedAt)}
+            </Link>
+          </h2>
+          <span className="type-ui-sm">
+            <ReceiptStatus status={receipt.status} />
+          </span>
+        </div>
+        <MonoMeta
+          items={[
+            `No. ${receiptNumber(receipt.id)}`,
+            receipt.completedAt
+              ? `Completed ${formatDateTime(receipt.completedAt)}`
+              : "Not completed yet",
+          ]}
+        />
+        <p className="type-ui-sm text-foreground-soft">
+          {receipt.status === "pending"
+            ? "Removing now. The counts are printed when every part has been removed and checked."
+            : counts
+              ? `${receiptSummary(counts, receipt.kind)}.`
+              : "The counts could not be read."}
+        </p>
       </div>
-      <MonoMeta
-        items={[
-          `No. ${receiptNumber(receipt.id)}`,
-          receipt.completedAt
-            ? `Completed ${formatDateTime(receipt.completedAt)}`
-            : "Not completed yet",
-        ]}
-      />
-      <p className="type-meta text-foreground">
-        {receipt.status === "pending"
-          ? "Removing now. The counts are printed when every part has been removed and checked."
-          : counts
-            ? `${receiptSummary(counts, receipt.kind)}.`
-            : "The counts could not be read."}
-      </p>
     </li>
   );
 }
@@ -108,7 +119,7 @@ export function ReceiptsScreen() {
               </Button>
             </StatusLine>
           ))}
-        <ol className="flex max-w-3xl flex-col divide-y divide-dashed divide-rule-strong border-y border-dashed border-rule-strong">
+        <ol className="flex max-w-3xl flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {receipts.map((receipt) => (
             <ReceiptRow key={receipt.id} receipt={receipt} />
           ))}
@@ -137,13 +148,14 @@ export function ReceiptsScreen() {
   return (
     <PageContainer>
       <PageHeader
+        className="border-b-0 pb-0"
         title="Deletion receipts"
         description="A record of each deletion and what it removed. Receipts keep counts and times only, never a title or any content."
       />
       <OfflineNotice className="mt-6">
         You are offline. Receipts will update when the connection returns.
       </OfflineNotice>
-      <div className="mt-10">{body}</div>
+      <div className="mt-8">{body}</div>
     </PageContainer>
   );
 }

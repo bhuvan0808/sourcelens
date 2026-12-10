@@ -92,9 +92,10 @@ const GROUPS: readonly PartyGroup[] = [
       },
       {
         name: "Google Gemini API, free tier",
-        role: ["A free fallback"],
-        when: "Only with its own separate permission, or for the sample documents once you have confirmed you are 18 or older. Offered only in some countries, never in the EEA, Switzerland or the UK.",
-        receives: "Your question and the document excerpts used to answer it.",
+        role: ["A free fallback", "YouTube transcripts"],
+        when: "Only with its own separate permission, or for the sample documents once you have confirmed you are 18 or older. Adding a YouTube video needs the same permission. Offered only in some countries, never in the EEA, Switzerland or the UK.",
+        receives:
+          "Your question and the document excerpts used to answer it. For a YouTube video you add, the video’s public link: Gemini watches the video and writes the transcript.",
         terms:
           "Google may use it to improve its products, and human reviewers may read it. Abuse-monitoring logs are kept for 55 days.",
         afterDeletion:
@@ -136,10 +137,13 @@ export function PrivacyParties({ className }: { className?: string }) {
     <div className={cn("flex flex-col gap-12", className)}>
       {GROUPS.map((group) => (
         <div key={group.title}>
-          <h3 className="type-reading font-medium text-foreground">{group.title}</h3>
-          <ul className="mt-3 border-b border-rule">
+          <h3 className="type-title text-foreground">{group.title}</h3>
+          <ul className="mt-3 flex flex-col gap-3">
             {group.parties.map((party) => (
-              <li key={party.name} className="grid gap-4 border-t border-rule py-6 lg:grid-cols-12">
+              <li
+                key={party.name}
+                className="grid gap-4 rounded-2xl border border-border bg-card p-5 lg:grid-cols-12"
+              >
                 <div className="lg:col-span-4">
                   <h4 className="type-ui font-medium text-foreground">{party.name}</h4>
                   <MonoMeta className="mt-1" items={[...party.role]} />

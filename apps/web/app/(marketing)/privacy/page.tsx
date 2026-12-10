@@ -4,10 +4,10 @@ import Link from "next/link";
 
 import { MonoMeta } from "@/components/common/mono-meta";
 import { PageContainer, PageHeader } from "@/components/common/page-header";
-import { SectionHeading } from "@/components/common/rule";
 import { PrivacyParties } from "@/components/marketing/privacy-parties";
 import { ReceiptSpecimen } from "@/components/marketing/receipt-specimen";
 import { type RuledItem, RuledList } from "@/components/marketing/ruled-list";
+import { SectionTitle } from "@/components/marketing/section-title";
 import { formatDate, pluralize } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 
 const UPDATED = "2026-12-10";
 const GUEST = PLAN_LIMITS.guest;
-const LINK = "text-primary underline decoration-1 underline-offset-3 hover:decoration-2";
+const LINK = "text-link underline decoration-1 underline-offset-3 hover:decoration-2";
 
 const CONTENTS = [
   { id: "in-short", label: "In short" },
@@ -64,7 +64,7 @@ const IN_SHORT: readonly RuledItem[] = [
         A deleted document stops being searchable at once. Then its file, text, passages and every
         saved answer that cited it are purged, and you get a receipt. A few things are out of reach;{" "}
         <Link href="#cannot-reach" className={LINK}>
-          section 05 lists them
+          “What deleting cannot reach” lists them
         </Link>
         .
       </>
@@ -116,6 +116,7 @@ export default function PrivacyPage() {
   return (
     <PageContainer>
       <PageHeader
+        className="border-b-0 pb-0"
         eyebrow="Privacy"
         title="What happens to your documents"
         description="What is stored, who receives it, what deleting removes, and what deleting cannot reach."
@@ -131,13 +132,13 @@ export default function PrivacyPage() {
       />
 
       <nav aria-label="On this page" className="mt-8">
-        <ol className="flex flex-wrap gap-x-6 gap-y-2 type-ui-sm">
-          {CONTENTS.map((item, index) => (
-            <li key={item.id} className="flex items-baseline gap-2">
-              <span aria-hidden="true" className="type-meta text-muted-foreground">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <Link href={`#${item.id}`} className={LINK}>
+        <ol className="flex flex-wrap gap-2">
+          {CONTENTS.map((item) => (
+            <li key={item.id}>
+              <Link
+                href={`#${item.id}`}
+                className="inline-flex h-8 items-center rounded-full border border-border-strong px-3 type-ui-sm text-foreground-soft transition-colors duration-150 hover:bg-hover hover:text-foreground pointer-coarse:h-11"
+              >
                 {item.label}
               </Link>
             </li>
@@ -146,16 +147,12 @@ export default function PrivacyPage() {
       </nav>
 
       <section aria-labelledby="in-short" className="mt-12">
-        <SectionHeading number="01" id="in-short">
-          In short
-        </SectionHeading>
+        <SectionTitle id="in-short">In short</SectionTitle>
         <RuledList items={IN_SHORT} className="mt-6" />
       </section>
 
       <section aria-labelledby="recipients" className="mt-16">
-        <SectionHeading number="02" id="recipients">
-          Who receives what
-        </SectionHeading>
+        <SectionTitle id="recipients">Who receives what</SectionTitle>
         <div className="mt-6 flex max-w-measure flex-col gap-4 type-reading text-foreground">
           <p>
             Every company that receives your data, what it receives, the terms that apply and what
@@ -171,9 +168,7 @@ export default function PrivacyPage() {
       </section>
 
       <section aria-labelledby="free-providers" className="mt-16">
-        <SectionHeading number="03" id="free-providers">
-          Free AI providers need your permission
-        </SectionHeading>
+        <SectionTitle id="free-providers">Free AI providers need your permission</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
           When the day’s paid quota runs out, SourceLens can keep answering with free AI providers.
           Their terms are weaker, so they run only after you allow them, in two separate steps:
@@ -202,9 +197,7 @@ export default function PrivacyPage() {
       </section>
 
       <section aria-labelledby="deleting" className="mt-16">
-        <SectionHeading number="04" id="deleting">
-          What deleting removes
-        </SectionHeading>
+        <SectionTitle id="deleting">What deleting removes</SectionTitle>
         <div className="mt-6 grid gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="flex flex-col gap-4 type-reading text-foreground lg:col-span-7">
             <p className="max-w-measure">
@@ -232,8 +225,8 @@ export default function PrivacyPage() {
           <ReceiptSpecimen className="self-start lg:col-span-5" />
         </div>
 
-        <div className="mt-12 grid gap-8 lg:grid-cols-3 lg:gap-10">
-          <div>
+        <div className="mt-10 grid gap-4 lg:grid-cols-3">
+          <div className="rounded-2xl border border-border bg-card p-5">
             <h3 className="type-reading font-medium text-foreground">Deleting your account</h3>
             <p className="mt-2 max-w-measure type-ui text-muted-foreground">
               It runs the same purge for every document, then removes your conversations, usage
@@ -241,14 +234,14 @@ export default function PrivacyPage() {
               sign-in is checked again first.
             </p>
           </div>
-          <div>
+          <div className="rounded-2xl border border-border bg-card p-5">
             <h3 className="type-reading font-medium text-foreground">Guest workspaces</h3>
             <p className="mt-2 max-w-measure type-ui text-muted-foreground">
               A guest workspace is deleted the same way, {pluralize(GUEST.workspaceDays, "day")}{" "}
               after its last use.
             </p>
           </div>
-          <div>
+          <div className="rounded-2xl border border-border bg-card p-5">
             <h3 className="type-reading font-medium text-foreground">Replacing is not deleting</h3>
             <p className="mt-2 max-w-measure type-ui text-muted-foreground">
               When a new version goes live, the old version’s file, pages and passages are purged. A
@@ -261,16 +254,12 @@ export default function PrivacyPage() {
       </section>
 
       <section aria-labelledby="cannot-reach" className="mt-16">
-        <SectionHeading number="05" id="cannot-reach">
-          What deleting cannot reach
-        </SectionHeading>
+        <SectionTitle id="cannot-reach">What deleting cannot reach</SectionTitle>
         <RuledList items={CANNOT_REACH} className="mt-6" />
       </section>
 
       <section aria-labelledby="signing-in" className="mt-16">
-        <SectionHeading number="06" id="signing-in">
-          Signing in
-        </SectionHeading>
+        <SectionTitle id="signing-in">Signing in</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
           Continue with Google uses Google only to sign you in. Try as guest creates an anonymous
           workspace after a bot check by Cloudflare Turnstile. It holds up to{" "}

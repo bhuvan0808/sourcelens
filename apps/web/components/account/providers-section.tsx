@@ -7,11 +7,12 @@ import {
   type Usage,
 } from "@sourcelens/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BotIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { budgetCopy } from "@/components/account/copy";
+import { SettingsCard } from "@/components/account/settings-card";
 import { ErrorState } from "@/components/common/error-state";
-import { SectionHeading } from "@/components/common/rule";
 import { StatusLine } from "@/components/common/status-line";
 import {
   consentProviderLines,
@@ -41,7 +42,7 @@ function savedAnnouncement(next: Settings): string {
  * where Google offers its free tier, and the dates consent was given. Turning either on opens the
  * consent notice; turning either off saves straight away.
  */
-export function ProvidersSection({ usage, number }: { usage: Usage | undefined; number: string }) {
+export function ProvidersSection({ usage }: { usage: Usage | undefined }) {
   const queryClient = useQueryClient();
   const switchId = useId();
   const descriptionId = useId();
@@ -105,11 +106,7 @@ export function ProvidersSection({ usage, number }: { usage: Usage | undefined; 
     data.consentVersion !== data.currentConsentVersion;
 
   return (
-    <section aria-labelledby="providers-title" className="flex flex-col gap-6">
-      <SectionHeading number={number} id="providers-title">
-        AI providers
-      </SectionHeading>
-
+    <SettingsCard id="providers-title" title="AI providers" icon={BotIcon}>
       <div className="flex max-w-measure flex-col gap-6">
         {budget && (
           <StatusLine tone={budget.tone}>
@@ -238,6 +235,6 @@ export function ProvidersSection({ usage, number }: { usage: Usage | undefined; 
         saving={save.isPending}
         error={consent !== null ? save.error : null}
       />
-    </section>
+    </SettingsCard>
   );
 }
