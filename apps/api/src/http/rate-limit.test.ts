@@ -1,7 +1,12 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../lib/errors.js";
-import { rateLimit, retryAfterSeconds } from "./rate-limit.js";
+import {
+  askGlobalRateLimit,
+  askUserRateLimit,
+  rateLimit,
+  retryAfterSeconds,
+} from "./rate-limit.js";
 
 // The database is replaced by a fake rpc; the real limiter is exercised in
 // test/rate-limit.int.test.ts against the local Supabase stack.
@@ -121,5 +126,30 @@ describe("rateLimit", () => {
       run(rateLimit({ name: "api", limit: 5, windowSeconds: 60 }), res),
     ).rejects.toThrow();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("ask limits (DECISIONS.md 10)", () => {
+  beforeEach(() => {
+    rpc.mockReset();
+    rpc.mockResolvedValue({
+      data: [{ allowed: true, remaining: 1, reset_at: resetIn(30) }],
+      error: null,
+    });
+  });
+
+  it("counts ask:u:{uid}, 6 per 60 s, and ask:global, 30 per 60 s", async () => {
+    await run(askUserRateLimit);
+    await run(askGlobalRateLimit);
+    expect(rpc.mock.calls.map((c) => c[1])).toEqual([
+      { p_bucket: `ask:u:${userId}`, p_limit: 6, p_window_seconds: 60 },
+      { p_bucket: "ask:global", p_limit: 30, p_window_seconds: 60 },
+    ]);
+  });
+
+  it("refuses asking when the counter cannot be reached", async () => {
+    rpc.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(run(askUserRateLimit)).rejects.toBeInstanceOf(HttpError);
+    await expect(run(askGlobalRateLimit)).rejects.toBeInstanceOf(HttpError);
   });
 });

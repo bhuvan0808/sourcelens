@@ -23,6 +23,62 @@ export type Database = {
   };
   public: {
     Tables: {
+      app_config: {
+        Row: {
+          key: string;
+          updated_at: string;
+          value: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          key: string;
+          updated_at?: string;
+          value: NonNullable<Json>;
+        };
+        Update: {
+          key?: string;
+          updated_at?: string;
+          value?: NonNullable<Json>;
+        };
+        Relationships: [];
+      };
+      budget_state: {
+        Row: {
+          free_requests_limit: number | null;
+          free_requests_remaining: number | null;
+          limit_remaining_usd: number | null;
+          limit_usd: number | null;
+          provider: string;
+          refresh_lease_until: string | null;
+          refreshed_at: string | null;
+          updated_at: string;
+          usage_usd: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          free_requests_limit?: number | null;
+          free_requests_remaining?: number | null;
+          limit_remaining_usd?: number | null;
+          limit_usd?: number | null;
+          provider: string;
+          refresh_lease_until?: string | null;
+          refreshed_at?: string | null;
+          updated_at?: string;
+          usage_usd?: number | null;
+        };
+        Update: {
+          free_requests_limit?: number | null;
+          free_requests_remaining?: number | null;
+          limit_remaining_usd?: number | null;
+          limit_usd?: number | null;
+          provider?: string;
+          refresh_lease_until?: string | null;
+          refreshed_at?: string | null;
+          updated_at?: string;
+          usage_usd?: number | null;
+        };
+        Relationships: [];
+      };
       chunks: {
         Row: {
           content: string;
@@ -342,6 +398,7 @@ export type Database = {
           max_attempts: number;
           owner_id: string | null;
           run_after: string;
+          slices: number;
           state: string;
           step: string | null;
           updated_at: string;
@@ -363,6 +420,7 @@ export type Database = {
           max_attempts?: number;
           owner_id?: string | null;
           run_after?: string;
+          slices?: number;
           state?: string;
           step?: string | null;
           updated_at?: string;
@@ -383,6 +441,7 @@ export type Database = {
           max_attempts?: number;
           owner_id?: string | null;
           run_after?: string;
+          slices?: number;
           state?: string;
           step?: string | null;
           updated_at?: string;
@@ -476,35 +535,71 @@ export type Database = {
           cost_usd: number;
           created_at: string;
           day: string;
+          document_ids: string[];
+          http_status: number | null;
           id: number;
           input_tokens: number | null;
+          job_id: string | null;
+          latency_ms: number | null;
+          limit_source: string | null;
           model: string;
+          model_requested: string;
+          outcome: string;
           output_tokens: number | null;
+          privacy: string | null;
           provider: string;
+          reasoning_tokens: number | null;
           role: string;
+          run_id: string | null;
+          slot: string;
+          upstream: string | null;
         };
         ComputedFields: never;
         Insert: {
           cost_usd?: number;
           created_at?: string;
           day?: string;
+          document_ids?: string[];
+          http_status?: number | null;
           id?: never;
           input_tokens?: number | null;
+          job_id?: string | null;
+          latency_ms?: number | null;
+          limit_source?: string | null;
           model: string;
+          model_requested: string;
+          outcome: string;
           output_tokens?: number | null;
+          privacy?: string | null;
           provider: string;
+          reasoning_tokens?: number | null;
           role: string;
+          run_id?: string | null;
+          slot: string;
+          upstream?: string | null;
         };
         Update: {
           cost_usd?: number;
           created_at?: string;
           day?: string;
+          document_ids?: string[];
+          http_status?: number | null;
           id?: never;
           input_tokens?: number | null;
+          job_id?: string | null;
+          latency_ms?: number | null;
+          limit_source?: string | null;
           model?: string;
+          model_requested?: string;
+          outcome?: string;
           output_tokens?: number | null;
+          privacy?: string | null;
           provider?: string;
+          reasoning_tokens?: number | null;
           role?: string;
+          run_id?: string | null;
+          slot?: string;
+          upstream?: string | null;
         };
         Relationships: [];
       };
@@ -514,6 +609,7 @@ export type Database = {
           document_id: string;
           height: number;
           kind: string;
+          lines: Json | null;
           owner_id: string;
           page_no: number;
           rotation: number;
@@ -527,6 +623,7 @@ export type Database = {
           document_id: string;
           height: number;
           kind: string;
+          lines?: Json | null;
           owner_id: string;
           page_no: number;
           rotation?: number;
@@ -539,6 +636,7 @@ export type Database = {
           document_id?: string;
           height?: number;
           kind?: string;
+          lines?: Json | null;
           owner_id?: string;
           page_no?: number;
           rotation?: number;
@@ -558,47 +656,93 @@ export type Database = {
       };
       profiles: {
         Row: {
+          age_confirmed_at: string | null;
           allow_free_fallback: boolean;
+          allow_gemini_free: boolean;
           created_at: string;
+          free_fallback_consent_at: string | null;
+          free_fallback_consent_version: string | null;
+          gemini_consent_at: string | null;
+          gemini_consent_version: string | null;
           id: string;
           is_guest: boolean;
           last_seen_at: string;
         };
         ComputedFields: never;
         Insert: {
+          age_confirmed_at?: string | null;
           allow_free_fallback?: boolean;
+          allow_gemini_free?: boolean;
           created_at?: string;
+          free_fallback_consent_at?: string | null;
+          free_fallback_consent_version?: string | null;
+          gemini_consent_at?: string | null;
+          gemini_consent_version?: string | null;
           id: string;
           is_guest?: boolean;
           last_seen_at?: string;
         };
         Update: {
+          age_confirmed_at?: string | null;
           allow_free_fallback?: boolean;
+          allow_gemini_free?: boolean;
           created_at?: string;
+          free_fallback_consent_at?: string | null;
+          free_fallback_consent_version?: string | null;
+          gemini_consent_at?: string | null;
+          gemini_consent_version?: string | null;
           id?: string;
           is_guest?: boolean;
           last_seen_at?: string;
         };
         Relationships: [];
       };
-      provider_state: {
+      provider_circuits: {
         Row: {
-          disabled_until: string | null;
-          provider: string;
+          consecutive_failures: number;
+          open_until: string | null;
           reason: string | null;
+          scope: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
-          disabled_until?: string | null;
-          provider: string;
+          consecutive_failures?: number;
+          open_until?: string | null;
           reason?: string | null;
+          scope: string;
           updated_at?: string;
         };
         Update: {
-          disabled_until?: string | null;
-          provider?: string;
+          consecutive_failures?: number;
+          open_until?: string | null;
           reason?: string | null;
+          scope?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      provider_quota: {
+        Row: {
+          day_key: string;
+          requests: number;
+          scope: string;
+          tokens: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day_key: string;
+          requests?: number;
+          scope: string;
+          tokens?: number;
+          updated_at?: string;
+        };
+        Update: {
+          day_key?: string;
+          requests?: number;
+          scope?: string;
+          tokens?: number;
           updated_at?: string;
         };
         Relationships: [];
@@ -624,19 +768,31 @@ export type Database = {
       };
       usage_daily: {
         Row: {
+          briefs: number;
           day: string;
+          free_answers: number;
           owner_id: string;
+          pages_ingested: number;
+          paid_questions: number;
           questions: number;
         };
         ComputedFields: never;
         Insert: {
+          briefs?: number;
           day: string;
+          free_answers?: number;
           owner_id: string;
+          pages_ingested?: number;
+          paid_questions?: number;
           questions?: number;
         };
         Update: {
+          briefs?: number;
           day?: string;
+          free_answers?: number;
           owner_id?: string;
+          pages_ingested?: number;
+          paid_questions?: number;
           questions?: number;
         };
         Relationships: [];
@@ -647,7 +803,7 @@ export type Database = {
     };
     Functions: {
       claim_job: {
-        Args: { p_kinds?: string[]; p_lease_seconds?: number };
+        Args: { p_lane: string; p_lease_seconds?: number };
         Returns: {
           attempts: number;
           created_at: string;
@@ -663,6 +819,7 @@ export type Database = {
           max_attempts: number;
           owner_id: string | null;
           run_after: string;
+          slices: number;
           state: string;
           step: string | null;
           updated_at: string;
@@ -675,6 +832,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      complete_job: { Args: { p_job_id: string; p_lease_token: string }; Returns: boolean };
       consume_question: { Args: { p_limit: number; p_owner_id: string }; Returns: number };
       consume_rate_limit: {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number };
@@ -684,6 +842,10 @@ export type Database = {
           reset_at: string;
         }[];
       };
+      consume_usage: {
+        Args: { p_amount: number; p_limit: number; p_metric: string; p_owner_id: string };
+        Returns: number;
+      };
       daily_spend: { Args: { p_provider: string }; Returns: number };
       fail_exhausted_jobs: { Args: Record<PropertyKey, never>; Returns: number };
       kick_job_runner: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -692,6 +854,7 @@ export type Database = {
           doc_ids?: string[];
           keyword_query: string;
           match_count?: number;
+          p_embedding_model?: string;
           query_embedding: unknown;
         };
         Returns: {
@@ -713,6 +876,10 @@ export type Database = {
           version_no: number;
         }[];
       };
+      park_job: {
+        Args: { p_job_id: string; p_lease_token: string; p_reason: string; p_until: string };
+        Returns: boolean;
+      };
       project_usage: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -728,10 +895,44 @@ export type Database = {
           ok: boolean;
         }[];
       };
+      reserve_quota: {
+        Args: {
+          p_day_key: string;
+          p_max_requests: number;
+          p_max_tokens: number;
+          p_requests: number;
+          p_scope: string;
+          p_tokens: number;
+        };
+        Returns: boolean;
+      };
+      retry_job: {
+        Args: { p_error_code: string; p_job_id: string; p_lease_token: string };
+        Returns: boolean;
+      };
+      set_chunk_embeddings: {
+        Args: { p_items: Json; p_owner_id: string; p_version_id: string };
+        Returns: number;
+      };
       start_account_deletion: { Args: { p_owner_id: string }; Returns: string };
       start_document_deletion: {
         Args: { p_document_id: string; p_owner_id: string };
         Returns: string;
+      };
+      touch_heartbeat: { Args: Record<PropertyKey, never>; Returns: string };
+      touch_lease: {
+        Args: {
+          p_cursor: Json;
+          p_job_id: string;
+          p_lease_seconds?: number;
+          p_lease_token: string;
+          p_step: string;
+        };
+        Returns: boolean;
+      };
+      yield_job: {
+        Args: { p_cursor: Json; p_job_id: string; p_lease_token: string; p_step: string };
+        Returns: boolean;
       };
     };
     Enums: {

@@ -55,10 +55,14 @@ export function rateLimit(options: RateLimitOptions): RequestHandler {
     }
     if (!verdict.allowed) {
       log.info("rate_limited", { limiter: name, userId: res.locals.auth?.userId });
-      throw new HttpError("rate_limited", "Too many requests. Try again in a moment.", {
-        retryable: true,
-        retryAfterSeconds: retryAfterSeconds(verdict.resetAt, Date.now(), windowSeconds),
-      });
+      throw new HttpError(
+        "rate_limited",
+        "Too many requests in a short time. Wait, then try again.",
+        {
+          retryable: true,
+          retryAfterSeconds: retryAfterSeconds(verdict.resetAt, Date.now(), windowSeconds),
+        },
+      );
     }
     next();
   };
@@ -69,6 +73,27 @@ export const globalRateLimit: RequestHandler = rateLimit({
   name: "api",
   limit: 300,
   windowSeconds: 60,
+});
+
+/**
+ * POST /ask limits (DECISIONS.md 10): bucket `ask:u:{uid}`, 6 per 60 s per user, and `ask:global`,
+ * 30 per 60 s for everyone. Asking spends money, so both refuse when the counter is unreachable.
+ * Mount the per-user limit first, so one user's burst does not use up the global allowance.
+ */
+export const askUserRateLimit: RequestHandler = rateLimit({
+  name: "ask",
+  limit: 6,
+  windowSeconds: 60,
+  key: (_req, res) => `u:${auth(res).userId}`,
+  failClosed: true,
+});
+
+export const askGlobalRateLimit: RequestHandler = rateLimit({
+  name: "ask",
+  limit: 30,
+  windowSeconds: 60,
+  key: () => "global",
+  failClosed: true,
 });
 
 /**

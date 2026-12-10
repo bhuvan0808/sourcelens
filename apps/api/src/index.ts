@@ -1,5 +1,9 @@
-import { createApp } from "./app.js";
+import express from "express";
+import { mountApp } from "./create-app.js";
 
-// Entry point for Vercel Functions: the Express app is the default export.
-const app = createApp();
+// The only Vercel entry (DECISIONS 2.3): Vercel's Express preset needs this file to import express
+// and default-export the app. No other app.*, index.* or server.* file may exist in apps/api or src/.
+const app = express();
+mountApp(app);
+
 export default app;

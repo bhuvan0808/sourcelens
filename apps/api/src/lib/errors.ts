@@ -1,4 +1,4 @@
-import type { ErrorBody, ErrorCode } from "@sourcelens/shared";
+import type { ErrorBody, ErrorCode, PausedReason } from "@sourcelens/shared";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { log } from "./log.js";
 
@@ -24,17 +24,20 @@ export class HttpError extends Error {
   readonly code: ErrorCode;
   readonly retryable: boolean;
   readonly retryAfterSeconds: number | undefined;
+  /** Why paid answering is paused: set on 409 fallback_consent_required and 503 budget_reached (3.7). */
+  readonly pausedReason: PausedReason | undefined;
 
   constructor(
     code: ErrorCode,
     message: string,
-    opts: { retryable?: boolean; retryAfterSeconds?: number } = {},
+    opts: { retryable?: boolean; retryAfterSeconds?: number; pausedReason?: PausedReason } = {},
   ) {
     super(message);
     this.name = "HttpError";
     this.code = code;
     this.retryable = opts.retryable ?? false;
     this.retryAfterSeconds = opts.retryAfterSeconds;
+    this.pausedReason = opts.pausedReason;
   }
 
   get status(): number {
@@ -42,7 +45,13 @@ export class HttpError extends Error {
   }
 
   toBody(): ErrorBody {
-    return { error: { code: this.code, message: this.message, retryable: this.retryable } };
+    const error: ErrorBody["error"] = {
+      code: this.code,
+      message: this.message,
+      retryable: this.retryable,
+    };
+    if (this.pausedReason) error.pausedReason = this.pausedReason;
+    return { error };
   }
 }
 

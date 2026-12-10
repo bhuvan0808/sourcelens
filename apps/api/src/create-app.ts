@@ -1,11 +1,13 @@
 import cors from "cors";
-import express from "express";
+import express, { type Express } from "express";
 import helmet from "helmet";
 import { webOrigins } from "./config/env.js";
 import { requireAuth } from "./http/auth.js";
 import { touchLastSeen } from "./http/last-seen.js";
 import { globalRateLimit } from "./http/rate-limit.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
+import { llmConfig } from "./llm/config.js";
+import { buildSlots } from "./llm/models.js";
 import { accountRouter } from "./routes/account.js";
 import { askRouter } from "./routes/ask.js";
 import { conversationsRouter } from "./routes/conversations.js";
@@ -18,14 +20,16 @@ import { settingsRouter } from "./routes/settings.js";
 import { usageRouter } from "./routes/usage.js";
 
 /**
- * Builds the Express application. Public routes come first; everything mounted after
+ * Mounts middleware and routes on an Express app. Public routes come first; everything mounted after
  * requireAuth needs a verified Supabase access token, so a new route is private by default.
  */
-export function createApp() {
-  const app = express();
+export function mountApp(app: Express): void {
+  // A configured model ID that matches no family fails startup, not the first question (DR 3.1).
+  buildSlots(llmConfig());
+
   app.disable("x-powered-by");
-  // Vercel and the local proxy put the client address in X-Forwarded-For.
-  app.set("trust proxy", true);
+  // Vercel is the one proxy in front of the function: trust exactly one hop of X-Forwarded-For.
+  app.set("trust proxy", 1);
 
   app.use(
     helmet({
@@ -48,7 +52,7 @@ export function createApp() {
 
   app.use(express.json({ limit: "64kb" }));
 
-  // Public: liveness, and internal routes that check their own shared secrets.
+  // Public: /health and /ready, and /internal/* routes that check their own bearer secrets.
   app.use(healthRouter);
   app.use("/internal", internalRouter);
 
@@ -67,5 +71,11 @@ export function createApp() {
 
   app.use(notFoundHandler);
   app.use(errorHandler);
+}
+
+/** A new, fully mounted app. Tests and dev.ts use this; the Vercel entry (index.ts) calls mountApp itself. */
+export function createApp(): Express {
+  const app = express();
+  mountApp(app);
   return app;
 }

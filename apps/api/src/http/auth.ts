@@ -38,11 +38,23 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
     throw new HttpError("unauthorized", "Your session has ended. Sign in again.");
   }
 
+  // A token outlives its account by up to an hour. The account's own profile row, read as the
+  // caller (row-level security), proves the account still exists; a deleted account gets 401 and
+  // nothing is written under its id (invariant 14).
+  const db = userClient(token);
+  const { data: profile, error: profileError } = await db
+    .from("profiles")
+    .select("id")
+    .eq("id", claims.sub)
+    .maybeSingle();
+  if (profileError) throw new Error("auth: profile lookup failed");
+  if (!profile) throw new HttpError("unauthorized", "Your session has ended. Sign in again.");
+
   res.locals.auth = {
     userId: claims.sub,
     isGuest: claims.is_anonymous === true,
     token,
-    db: userClient(token),
+    db,
   };
   next();
 };
