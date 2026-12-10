@@ -32,7 +32,10 @@ export function TopBar({ variant = "app" }: { variant?: "app" | "public" }) {
     <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
         {isApp && <SidebarToggle />}
-        <AnyLink href="/" className="flex shrink-0 items-center rounded-md p-1 focus-ring">
+        <AnyLink
+          href="/"
+          className="flex shrink-0 items-center justify-center rounded-md p-1 focus-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        >
           {/* The mark alone under 640 px, the full logo above (BRAND.md minimum sizes). The
               hidden one leaves the accessibility tree, so the link's name is "SourceLens". */}
           <Logo markOnly height={24} className="sm:hidden" />

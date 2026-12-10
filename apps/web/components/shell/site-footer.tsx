@@ -50,7 +50,7 @@ const COLUMNS: ReadonlyArray<{ title: string; links: readonly FooterLink[] }> = 
 ];
 
 const LINK_CLASS =
-  "rounded-sm type-ui text-muted-foreground hover:text-foreground hover:underline hover:decoration-1 hover:underline-offset-3";
+  "inline-flex items-center rounded-sm type-ui text-muted-foreground hover:text-foreground hover:underline hover:decoration-1 hover:underline-offset-3 pointer-coarse:min-h-11";
 
 function FooterAnchor({ link }: { link: FooterLink }) {
   if (link.kind === "external") {
@@ -85,7 +85,10 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-background">
       <div className="mx-auto grid w-full max-w-page gap-10 px-gutter py-12 md:grid-cols-12 md:py-16">
         <div className="flex flex-col gap-4 md:col-span-4">
-          <DocumentLink href="/" className="w-fit rounded-md focus-ring">
+          <DocumentLink
+            href="/"
+            className="inline-flex w-fit items-center rounded-md focus-ring pointer-coarse:min-h-11"
+          >
             <Logo height={28} />
           </DocumentLink>
           <p className="max-w-xs type-ui text-muted-foreground">{BRAND_DESCRIPTION}</p>

@@ -88,7 +88,7 @@ export function HowItWorksSteps() {
         </h2>
         <Link
           href="/how-it-works"
-          className="rounded-sm type-ui font-medium text-link underline decoration-1 underline-offset-3 hover:decoration-2"
+          className="inline-flex items-center rounded-sm type-ui font-medium text-link underline decoration-1 underline-offset-3 hover:decoration-2 pointer-coarse:min-h-11"
         >
           How answers are checked
         </Link>

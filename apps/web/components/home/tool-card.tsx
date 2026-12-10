@@ -250,10 +250,11 @@ export function ToolCard({
         }}
         className="gap-0 rounded-2xl border border-border bg-card p-4 shadow-raised sm:p-6"
       >
+        {/* Wraps instead of scrolling: on a phone the six tools sit on two rows, all visible. */}
         <TabsList
           variant="pills"
           aria-label="Tools"
-          className="-mx-1 max-w-[calc(100%+0.5rem)] flex-nowrap justify-start self-center overflow-x-auto p-1 [scrollbar-width:none] sm:mx-auto sm:max-w-full sm:flex-wrap sm:justify-center"
+          className="mx-auto max-w-full flex-wrap justify-center self-center p-1"
         >
           {TOOL_TABS.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>
