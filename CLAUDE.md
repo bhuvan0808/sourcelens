@@ -80,6 +80,7 @@ A change that breaks one of these is wrong, whatever the task says. Stop and ask
 - Relative imports inside `apps/api` and `packages/shared` end in `.js` (NodeNext ESM).
 - A new dependency needs one sentence in the commit body on why nothing already installed does the job.
 - Interface libraries: only those in the "Use" column of `docs/IMPLEMENTATION.md`, section 14.4.
+- One key per provider (`docs/DECISIONS.md` D26): one OpenRouter account (keys A and B), one Groq organisation, one Gemini key from one project. No key lists, rotation, pools or extra accounts. `config/env.ts` rejects a provider key that contains a comma or whitespace.
 
 ## How to work
 
