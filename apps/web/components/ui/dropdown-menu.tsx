@@ -5,12 +5,12 @@ import { cn } from "cn";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
 
-/** Menus float: white surface, 1 px rule-strong border, the float shadow. Items are sentence case. */
+/** Menus float: white, border, 12 px radius, raised; items 8 px radius, primary-soft when highlighted. */
 const popupClass =
-  "z-50 max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-none border border-rule-strong bg-popover p-1 text-popover-foreground shadow-float duration-180 ease-out outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-98";
+  "z-50 max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-raised duration-180 ease-out outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-98";
 
 const itemClass =
-  "group/dropdown-menu-item relative flex min-h-9 cursor-default items-center gap-2.5 rounded-none px-2.5 py-2 type-ui text-foreground outline-none select-none focus-ring-inset focus:bg-accent data-highlighted:bg-accent data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "group/dropdown-menu-item relative flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 py-2 type-ui text-foreground outline-none select-none focus-ring-inset focus:bg-accent data-highlighted:bg-accent data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -67,7 +67,10 @@ function DropdownMenuLabel({
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
-      className={cn("px-2.5 pt-2 pb-1 type-label text-muted-foreground data-inset:pl-9", className)}
+      className={cn(
+        "px-2.5 pt-2 pb-1 type-ui-sm font-medium text-muted-foreground data-inset:pl-9",
+        className,
+      )}
       {...props}
     />
   );

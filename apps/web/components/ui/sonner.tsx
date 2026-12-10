@@ -11,29 +11,30 @@ import type * as React from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
- * DESIGN.md section 5: white surface, 1 px rule, square, one at a time. Confirmations and
- * undo only; anything the user must act on is shown inline. Light only.
+ * DESIGN.md section 6: raised surface, strong border, 12 px radius, one at a time. Confirmations
+ * and undo only; anything the user must act on is shown inline. Status icons use the neutral
+ * status tokens (no status colours until the owner approves them).
  */
 function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
-      theme="light"
+      theme="dark"
       position="bottom-right"
       visibleToasts={1}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon aria-hidden="true" className="size-4 text-verified" />,
-        info: <InfoIcon aria-hidden="true" className="size-4 text-ink-muted" />,
-        warning: <TriangleAlertIcon aria-hidden="true" className="size-4 text-caution" />,
-        error: <CircleAlertIcon aria-hidden="true" className="size-4 text-danger" />,
-        loading: <HourglassIcon aria-hidden="true" className="size-4 text-ink-muted" />,
+        success: <CircleCheckIcon aria-hidden="true" className="size-4 text-status-success" />,
+        info: <InfoIcon aria-hidden="true" className="size-4 text-muted-foreground" />,
+        warning: <TriangleAlertIcon aria-hidden="true" className="size-4 text-status-warning" />,
+        error: <CircleAlertIcon aria-hidden="true" className="size-4 text-status-error" />,
+        loading: <HourglassIcon aria-hidden="true" className="size-4 text-muted-foreground" />,
       }}
       style={
         {
-          "--normal-bg": "var(--surface)",
-          "--normal-text": "var(--ink)",
-          "--normal-border": "var(--rule)",
-          "--border-radius": "0px",
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--foreground)",
+          "--normal-border": "var(--border-strong)",
+          "--border-radius": "12px",
         } as React.CSSProperties
       }
       {...props}

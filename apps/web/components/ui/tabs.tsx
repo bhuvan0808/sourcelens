@@ -5,8 +5,11 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
 /**
- * Two looks. `line` (the default): text tabs on a hairline with a 2 px indigo rule under the
- * active tab. `segmented`: a canvas well with the active tab raised onto paper.
+ * Three looks (DESIGN.md section 6).
+ * - `pills`: rounded-full triggers with an icon and a label; the active one is primary fill with
+ *   white text. The home tool card uses it.
+ * - `line` (the default): text tabs on a hairline with a 2 px primary bar under the active tab.
+ * - `segmented`: a muted well with the active tab raised onto white.
  */
 function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
   return (
@@ -24,8 +27,9 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        line: "gap-4 group-data-horizontal/tabs:w-full group-data-horizontal/tabs:border-b group-data-horizontal/tabs:border-rule group-data-vertical/tabs:gap-0 group-data-vertical/tabs:border-r group-data-vertical/tabs:border-rule",
-        segmented: "gap-1 bg-muted p-1",
+        line: "gap-4 group-data-horizontal/tabs:w-full group-data-horizontal/tabs:border-b group-data-horizontal/tabs:border-border group-data-vertical/tabs:gap-0 group-data-vertical/tabs:border-r group-data-vertical/tabs:border-border",
+        segmented: "gap-1 rounded-xl bg-muted p-1",
+        pills: "flex-wrap justify-center gap-1",
       },
     },
     defaultVariants: {
@@ -54,9 +58,13 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-9 items-center justify-center gap-2 px-1 type-ui font-medium whitespace-nowrap text-muted-foreground select-none hover:text-foreground focus-ring-inset disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-foreground pointer-coarse:h-11 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-[variant=segmented]/tabs-list:flex-1 group-data-[variant=segmented]/tabs-list:px-3 group-data-[variant=segmented]/tabs-list:data-active:bg-background",
-        "after:absolute after:bg-primary after:opacity-0 group-data-[variant=line]/tabs-list:data-active:after:opacity-100 group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:-bottom-px group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-px group-data-vertical/tabs:after:w-0.5",
+        "relative inline-flex h-9 cursor-pointer items-center justify-center gap-2 px-1 type-ui font-medium whitespace-nowrap text-muted-foreground transition-[color,background-color,box-shadow] duration-150 select-none hover:text-foreground focus-ring-inset disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:text-foreground pointer-coarse:h-11 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // segmented
+        "group-data-[variant=segmented]/tabs-list:flex-1 group-data-[variant=segmented]/tabs-list:rounded-lg group-data-[variant=segmented]/tabs-list:px-3 group-data-[variant=segmented]/tabs-list:data-active:bg-primary-soft group-data-[variant=segmented]/tabs-list:data-active:shadow-xs",
+        // pills
+        "group-data-[variant=pills]/tabs-list:shrink-0 group-data-[variant=pills]/tabs-list:rounded-full group-data-[variant=pills]/tabs-list:px-3 group-data-[variant=pills]/tabs-list:hover:bg-hover group-data-[variant=pills]/tabs-list:hover:text-foreground group-data-[variant=pills]/tabs-list:data-active:bg-primary group-data-[variant=pills]/tabs-list:data-active:text-primary-foreground group-data-[variant=pills]/tabs-list:data-active:shadow-xs group-data-[variant=pills]/tabs-list:focus-visible:outline-offset-2",
+        // line
+        "after:absolute after:rounded-full after:bg-primary after:opacity-0 group-data-[variant=line]/tabs-list:data-active:after:opacity-100 group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:-bottom-px group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:-right-px group-data-vertical/tabs:after:w-0.5",
         className,
       )}
       {...props}

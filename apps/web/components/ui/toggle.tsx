@@ -4,9 +4,9 @@ import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-/** Pressed: indigo wash. Geist 14/500, sentence case, square. */
+/** Pressed: primary-soft with link-coloured text. Inter 14/500, sentence case. */
 const toggleVariants = cva(
-  "group/toggle inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-none type-ui font-medium whitespace-nowrap text-foreground select-none hover:bg-muted disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 aria-pressed:bg-accent data-pressed:bg-accent [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/toggle inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg type-ui font-medium whitespace-nowrap text-foreground select-none hover:bg-hover disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50 aria-pressed:bg-primary-soft aria-pressed:text-primary data-pressed:bg-primary-soft data-pressed:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

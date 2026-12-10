@@ -1,334 +1,170 @@
 # SourceLens — Design contract
 
-This file is the single source of truth for how SourceLens looks, moves and speaks. Coding agents read it before any interface work. If a screen needs something this file does not cover, extend the file first, then build.
+How SourceLens looks, moves and speaks. Read it before any interface work. If a screen needs something this file does not cover, extend the file first, then build.
 
-Place it at `docs/DESIGN.md` in the repository.
+- **Brand source of truth:** `sourcelens-brand-kit/sourcelens-brand/BRAND.md` (colours, logo, type; `tokens/tokens.css`; `preview.png`). Where this file and the brand disagree, the brand wins.
+- **Implementation:** `apps/web/app/globals.css` is the only place colour values live. No hex value appears anywhere else in `apps/web`, except the logo's SVG (`components/brand/logo.tsx`, the kit's, never edited) and two literal strings in `components/brand/brand.ts` (theme colour, site URL).
 
----
+## 1. Direction: clear, friendly and fast
 
-## 1. Direction
+A mainstream SaaS tool people already know how to use: a top bar, a left sidebar, a centred home with one card to start from. Dark by default, on night. The difference is the evidence, not the decoration.
 
-**A reading room, not a dashboard.**
+1. **Obvious first step.** Every screen says what to do next in one line and offers one primary button.
+2. **Evidence is visible.** Every claim shows its citation numbers; a citation opens the page and highlights the cited lines.
+3. **Fast by default.** Server components first; no WebGL, canvas, particles, 3D, video backgrounds or animated blend modes.
+4. **Calm colour.** Night surfaces, violet for action, coral only for evidence, one gradient glow per page at most.
+5. **Honest.** No fake social proof (ratings, review counts, testimonials, social links we do not have), no third-party brand assets, nothing claimed that the system cannot check.
 
-The user came to read a document and check an answer against it. The interface behaves like a well-set page: ink on warm paper, margins, hairline rules, footnotes. The document is the largest thing on screen. The conversation is an index into it.
+## 2. Tokens
 
-Six words to design by: *paper, ink, rule, margin, footnote, highlighter.*
+Use the semantic names below (Tailwind classes `bg-*`, `text-*`, `border-*`). Never a hex value, never Tailwind's default palette (it is switched off), never `dark:`.
 
-Three rules of colour:
+| Token | Dark (default) | Light | Use |
+|---|---|---|---|
+| `background` | `#0E081E` night | `#FFFFFF` | Page, top bar, main area |
+| `card` | `#180B2F` | `#F8F5FD` | Cards, panels, dialogs, sheets |
+| `sidebar` | `#180B2F` | `#F8F5FD` | Left sidebar |
+| `popover` / `muted` / `secondary` / `input-background` | `#1F0E3A` | `#FFFFFF` | Menus, popovers, tooltips, inputs, skeletons, wells |
+| `hover` (= `accent`) | violet 14% on surface | violet 6% on white | Hover and highlighted menu rows |
+| `primary-soft` | violet 24% on night | violet 10% on white | Selected row, active sidebar item, active segmented tab |
+| `border` | `#2B124E` | `#EDE2F9` | Decorative hairlines and dividers |
+| `border-strong` / `input` / `primary-border` | `#78599F` (3.5:1) | `#888B98` / violet | Borders that must be seen: inputs, outline buttons, the dropzone |
+| `foreground` | `#FFFFFF` (19.6:1) | `#0E081E` | Text |
+| `foreground-soft` | `#E8D9F8` mist (14.7:1) | `#5A596A` | Secondary body text, descriptions |
+| `muted-foreground` | `#888B98` (5.2–5.8:1) | `#5A596A` | Meta text, labels, icons |
+| `primary` / `primary-hover` / `primary-foreground` | `#7D2ED6` / `#3507C3` / white | same | Fills only: buttons, active pills, checks, avatars |
+| `link` / `ring` | `#B486E7` (7.0:1) | `#3507C3` / `#7D2ED6` | Links and focus rings |
+| `citation` / `citation-foreground` | `#E56A6B` coral / night | same | Citation chips and numerals: coral fill, night text, never white |
+| `citation-text` | `#E56A6B` | `#93454E` | Coral as text (rare) |
+| `mark` / `mark-strong` | coral 38% / 55% | same | Highlighter on the white PDF page, mark under a cited sentence |
+| `page` / `page-foreground` | white / night | same | The PDF page: it stays white inside the dark viewer |
+| `overlay` | night 72% | night 40% | Behind dialogs and sheets |
+| `status-success`, `status-warning`, `status-error` (+ `-soft`, `status-border`) | `#34D399`, `#FBBF24`, `#F43F5E` | `#047857`, `#B45309`, `#BE123C` | Status, always with an icon and words (approved, see below) |
+| `gradient-glow` | `135deg, #3507C3 → #7D2ED6 55% → #E56A6B` | same | One static glow per page (`brand-glow`), never under text or on buttons |
 
-1. **If it is indigo, you can act on it.** Links, buttons, focus, selection. Nothing decorative is indigo.
-2. **Coral is a highlighter pen.** It appears only on evidence: the cited lines on a page, the mark under a cited sentence, the stroke in the landing proof. It is never a button, a badge or text.
-3. **Everything else is ink and paper.**
+Rules that come with the tokens:
 
-**One standout moment per page.** Landing: the live proof (section 7.3). Workspace: the citation jump (section 7.2). Every other element stays still unless it is explaining a change of state.
+- **Violet and indigo are fills, never text on night** (3.0:1 and 1.8:1). `text-primary` is wired to the `link` colour for that reason; prefer `text-link` in new code.
+- **Coral means "this is the answer".** Only citation chips and numerals, highlighted lines, the mark under a cited sentence and at most one "found" badge (`Badge variant="citation"`). Never for buttons, never for errors.
+- **Status colours (approved by the owner on 10 December 2026).** BRAND.md defines none; these were proposed and approved. Dark: success `#34D399` (10.2:1 on night), warning `#FBBF24` (11.7:1), error `#F43F5E` (5.3:1). Light: `#047857`, `#B45309`, `#BE123C` (5.5, 5.0 and 6.3:1 on white). They live in one place in `globals.css` (`--sl-status-*`, with tinted soft fills) and are used through `text-status-*`, `bg-status-*-soft` and `border-status-*`. Always pair status with an icon and words. The error rose stays clearly different from coral. Text on a filled error surface is night in the dark theme (white on `#F43F5E` is only 3.7:1). A destructive button is an outline in the error colour with a Trash icon and words that name the consequence.
+- **Light sections:** add `data-theme="light"` plus `bg-background text-foreground` to a container; every token inside switches. The logo inside uses `variant="on-light"`.
+- Legacy names from the old design still resolve (`paper`, `ink`, `rule`, `canvas`, `indigo`, `coral`, `verified`, `caution`, `danger`, …) so older screens keep working while they are restyled. Do not use them in new code.
 
----
+## 3. Type
 
-## 2. Colour
+**Outfit** 600, letter-spacing −0.02em, for headings (it echoes the wordmark). **Inter** 400 for body and interface text, 500 and 600 for emphasis. **Geist Mono** only for `kbd` and code. All from `next/font/google` (self-hosted). `font-heading` is Outfit; `font-sans` is Inter; legacy `font-serif` renders Outfit.
 
-Brand anchors are ViralLens's published CSS custom properties, read from the site's stylesheet. Neutrals are derived by mixing ink into paper. All contrast figures are measured (WCAG 2.x), not estimated.
+| Utility | Size / line | Weight | Use |
+|---|---|---|---|
+| `type-display-xl` | clamp(36px, 5vw, 56px) / 1.08, Outfit | 600 | The home headline |
+| `type-display` | 32 / 1.2, Outfit | 600 | Page titles |
+| `type-title` | 20 / 1.35, Outfit | 600 | Section, card and dialog titles |
+| `type-reading` | 16 / 1.65 | 400 | Answers, briefs, long text |
+| `type-quote` | 15 / 1.6 | 400 | Quoted source text (with a left rule, not italics) |
+| `type-ui` | 14 / 20 | 400–500 | Controls, lists |
+| `type-ui-sm` | 13 / 18 | 400–500 | Secondary text |
+| `type-label` | 13 / 18 | 500 | Small headings and eyebrows: sentence case, sans. No mono uppercase labels |
+| `type-meta` | 12 / 16, tabular numbers | 400 | Pages, versions, counts, dates |
+| `type-cite` | 11, superscript, tabular | 600 | Citation numerals |
 
-### 2.1 Tokens
+`h1`–`h4` default to Outfit 600 −0.02em; a type utility overrides it. Sentence case everywhere. Inputs are at least 16 px on touch devices. `text-wrap: balance` on headings, `pretty` on paragraphs. Reading text stays within `max-w-measure` (66ch). `typeset-answer` and `typeset-page` style long text.
 
-```css
-:root {
-  color-scheme: light;
+## 4. Space, radius, elevation
 
-  /* Brand anchors (ViralLens) */
-  --paper: #FFF9EE;         /* cream: page background */
-  --ink: #191919;           /* text */
-  --indigo: #3201C6;        /* action */
-  --violet: #7C2AE8;        /* rare accent */
-  --coral: #FB6443;         /* evidence */
-  --midnight: #090331;      /* inverse band */
+- **Spacing:** 4 px base; steps 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96. Page gutters `px-gutter`; home column `max-w-home` (960 px); wide pages `max-w-page` (1200 px).
+- **Radius:** base 12 px (`rounded-xl`). Cards, dialogs and the tool card 16 px (`rounded-2xl`); buttons and inputs 10 px (`rounded-lg`); menu and sidebar items 8 px (`rounded-md`); pills, avatars and badges full.
+- **Elevation:** on night, borders do most of the work. `shadow-card` on cards; `shadow-raised` on menus, popovers, dialogs, sheets and the tool card; `shadow-page` on a PDF page. Values switch with the theme.
+- **Glow:** `brand-glow` (the brand gradient, blurred, static) on one empty `aria-hidden` element behind an opaque card. The home tool card has it; no other page needs one.
 
-  /* Derived */
-  --surface: #FFFFFF;       /* PDF page, inputs, popovers */
-  --canvas: #F1ECE1;        /* ink 6% in paper: the well behind the PDF */
-  --rule: #E3DED4;          /* ink 12%: hairlines */
-  --rule-strong: #8C8984;   /* ink 50%: borders that carry meaning */
-  --ink-muted: #5E5C59;     /* ink 70%: secondary text */
-  --ink-subtle: #75736E;    /* ink 60%: placeholders, on paper or white only */
-  --indigo-hover: #2B01A8;
-  --indigo-wash: #EFE5EB;   /* indigo 8% in paper: selected row, active citation */
-  --coral-ink: #B0462F;     /* coral darkened 30%: the only coral that may be text */
-  --coral-wash: #FFE7D9;
-  --mark: rgb(251 100 67 / 0.35);   /* highlighter; mix-blend-mode: multiply */
+## 5. Iconography
 
-  /* Status (always with an icon and words) */
-  --verified: #17663F;
-  --caution: #8A5A00;
-  --danger: #B3261E;
+lucide-react only, stroke 1.75 (set globally), 16 px in controls and lists, 20 px in feature cards and empty states. Icons sit beside words; an icon-only button has an `aria-label` and a tooltip. One icon per source kind, from `components/shell/source-icon.tsx` (`sourceIcon(kind)`, `<SourceIcon kind>`, `SOURCE_LABELS`): pdf FileText, docx FileType, pptx Presentation, text Type, markdown FileCode, csv Sheet, html Code, web Globe, youtube MonitorPlay. Tools: Chat MessageCircle, Summary ListChecks, Flashcards Layers, Slides Presentation, AI Writer PenLine, Research Telescope. No emoji, no sparkle icons on answers, no third-party logos (lucide has no YouTube or GitHub marks, and we do not add any). One exception: "Continue with Google" on `/sign-in` shows Google's standard multicolour "G" (`app/sign-in/google-g.tsx`, Google's four colours), because Google's sign-in branding guidelines require it on that button; besides the logo, it is the only component with hex values.
 
-  /* shadcn mapping */
-  --background: var(--paper);          --foreground: var(--ink);
-  --card: var(--surface);              --card-foreground: var(--ink);
-  --popover: var(--surface);           --popover-foreground: var(--ink);
-  --primary: var(--indigo);            --primary-foreground: #FFFFFF;
-  --secondary: var(--canvas);          --secondary-foreground: var(--ink);
-  --muted: var(--canvas);              --muted-foreground: var(--ink-muted);
-  --accent: var(--indigo-wash);        --accent-foreground: var(--ink);
-  --destructive: var(--danger);
-  --border: var(--rule);               --input: var(--rule-strong);
-  --ring: var(--indigo);
-  --radius: 0rem;
-}
-```
+## 6. Components (`components/ui`, Base UI with the `render` prop, never `asChild`)
 
-Components use tokens only. No hex values outside this block.
+- **Button:** `default` (violet, indigo on hover, white text), `outline` (strong border, transparent), `secondary` (raised fill), `ghost`, `link` (link colour, underlined), `destructive` (an outline in the error colour; always with a Trash icon). Sizes `xs` 28, `sm` 32, `default` 36, `lg` 44, `icon` 36; 44 px on coarse pointers. One primary button per view.
+- **Input / Textarea:** `input-background`, 1 px `input` border, 10 px radius, 40 px high; focus turns the border to `ring`. The label sits above; an error sits below with an icon and a sentence that says what to do.
+- **Pill tabs:** `TabsList variant="pills"`: rounded-full triggers with an icon and a label; the active one is primary fill with white text; hover `hover`. `line` stays for dense in-page tabs; `segmented` for two or three options.
+- **Card:** `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` (`components/ui/card.tsx`): `card` surface, hairline border, 16 px radius. A card that is a link adds `hover:border-border-strong hover:bg-hover`.
+- **Dropzone:** 1.5 px dashed `primary-border`, 16 px radius, `dropzone-fill`; on drag-over the border turns solid `ring` and the fill `primary-soft`. Always has an Upload button (the keyboard path) and lists the accepted types.
+- **Badge:** rounded-full, 12 px medium: `default` (primary-soft), `secondary`, `outline`, `success`, `warning`, `destructive` (in the approved status colours), `citation` (coral, night text; evidence only).
+- **Menus, popovers, tooltips:** `popover` surface, border, 12 px radius (tooltips 8), `shadow-raised`; items 8 px radius, `hover` when highlighted. Tooltips only name things.
+- **Dialogs and sheets:** `card` surface, 16 px radius (sheets square to their edge), title in `type-title`, `overlay` behind. A destructive dialog lists exactly what will be removed, with counts; focus starts on Cancel.
+- **Sidebar items** (`components/shell/sidebar/sidebar-item.tsx`): 36 px rows (44 on touch), 8 px radius, 16 px icon + label in `foreground-soft`; hover `hover`; active `primary-soft`, white text, `aria-current="page"`. Section headings use `type-label` in `muted-foreground`.
+- **Empty states:** a 20 px icon in a `primary-soft` circle, one sentence, one action.
+- **Toasts (Sonner):** `popover` surface, strong border, 12 px radius; one at a time; confirmations and undo only. Anything the user must act on is inline.
+- **Kbd:** Geist Mono 12 px, strong border, raised fill, 6 px radius: `Ctrl` + `V`.
+- **Logo** (`components/brand/logo.tsx`): `<Logo variant height markOnly title className>`. `variant` by background: `on-dark` on night, `card` and `popover`; `on-light` on white; `mono` (currentColor) on violet, indigo, coral or a photo. Full logo at least 24 px tall, the mark (`<LogoMark>`, or `markOnly`) at least 20 px; clear space 36% of the mark's height on every side. Its accessible name is "SourceLens"; pass `title=""` when it is decorative beside an equivalent name. Never retype "SourceLens" as text next to the mark, never recolour, stretch, outline or add a glow to it.
 
-### 2.2 Measured contrast
+## 7. Layout
 
-| Pair | Ratio | Verdict |
-|---|---|---|
-| Ink on paper / on white / on canvas | 16.8 / 17.6 / 14.9 | AAA |
-| Muted ink on paper / on white / on canvas | 6.4 / 6.7 / 5.7 | AA |
-| Subtle ink on paper / on white / on canvas | 4.5 / 4.7 / 4.0 | AA on paper and white only; never on canvas |
-| Indigo on paper / on white / on canvas | 10.3 / 10.7 / 9.1 | AAA |
-| White on indigo / on indigo-hover | 10.7 / 12.6 | AAA |
-| Ink on indigo-wash; indigo on indigo-wash | 14.3; 8.7 | AAA |
-| Violet on paper | 6.0 | AA |
-| **Coral on paper / on white** | **2.9 / 3.0** | **Fails as text. Evidence fill and thick rules only.** |
-| Coral-ink on paper | 5.3 | AA |
-| Black text under the highlighter (`#FEC9BD` on a white page) | 14.3 | AAA |
-| Highlighter against the white page | 1.5 | Not enough alone: always add the 2 px indigo rule |
-| Rule-strong on paper / on white | 3.3 / 3.5 | Passes 3:1 for boundaries |
-| Hairline rule on paper | 1.3 | Decorative only; never the sole boundary of a control |
-| Verified / caution / danger on paper | 6.7 / 5.7 / 6.2 | AA |
-| Paper on midnight; coral on midnight | 18.7; 6.6 | AAA; AA |
-
-### 2.3 What was not used, and why
-
-- **ViralLens brand blue `#0000FF`.** Passes contrast (8.2:1) but vibrates against cream. Indigo does the same job calmly.
-- **The Color Thief values from V2** (`#3507C3`, `#7D2ED6`, `#E56A6B`, `#0E081E`). They are approximations sampled from a screenshot; the real tokens are in section 2.1.
-- **ViralLens's radii (12, 16 and 60 px) and its Be Vietnam and Inter type.** SourceLens borrows the colours, not the marketing site's shape language. This is a reading product.
-
----
-
-## 3. Typography
-
-| Family | Role | Source |
-|---|---|---|
-| **Newsreader** (variable, with optical sizes) | Everything you read: headlines, answers, quotes, the brief | `next/font/google`, with the `opsz` axis |
-| **Geist** | Everything you operate: buttons, lists, labels, forms | `next/font/google` |
-| **Geist Mono** | Metadata: page numbers, versions, counts, citation numerals, receipts | `next/font/google` |
-
-| Token | Family | Size / line height | Weight | Tracking | Used for |
-|---|---|---|---|---|---|
-| `display-xl` | Newsreader | clamp(44px, 6vw, 76px) / 1.02 | 400 | -0.02em | Landing headline |
-| `display` | Newsreader | 40 / 1.1 | 400 | -0.015em | Page titles |
-| `title` | Newsreader | 26 / 1.2 | 500 | -0.01em | Section headings, document title, dialog titles |
-| `reading` | Newsreader | 18 / 1.6 (17 / 1.55 under 768 px) | 400 | 0 | Answers, the brief, long-form pages |
-| `quote` | Newsreader italic | 20 / 1.45 | 400 | 0 | Pull quotes, quoted source text |
-| `ui` | Geist | 14 / 20 | 400, 500 | 0 | Controls and lists |
-| `ui-sm` | Geist | 13 / 18 | 400, 500 | 0 | Secondary interface text |
-| `label` | Geist Mono, uppercase | 11 / 16 | 500 | 0.08em | Eyebrows, section numbers, table headers |
-| `meta` | Geist Mono | 12 / 16 | 400 | 0 | Pages, versions, counts, timings |
-| `cite` | Geist Mono, superscript | 11 | 500 | 0 | Citation numerals |
-
-Rules:
-
-- Reading text is 60 to 68 characters wide. Never full width.
-- `text-wrap: balance` on headings, `text-wrap: pretty` on reading text.
-- `font-variant-numeric: tabular-nums` wherever numbers change or align.
-- Curly quotes and real apostrophes. Sentence case everywhere except `label`.
-- Inputs are at least 16 px on touch devices so the browser does not zoom.
-- Two weights per family at most.
-- Long-form and answer text is styled with shadcn typeset: one `typeset-answer` preset (serif body, 18 px, leading 1.6, flow 1em) and one `typeset-page` preset for marketing and legal pages.
-
----
-
-## 4. Layout
-
-- **Grid.** 4 px base. Spacing steps: 4, 8, 12, 16, 24, 32, 48, 64, 96.
-- **Corners.** Square. The only round things are status dots and avatars.
-- **Rules, not boxes.** Sections are separated by a hairline and a mono section number ("01"), not wrapped in cards.
-- **Asymmetry.** Marketing sections use 7 / 5 or 8 / 4 splits on a 12-column grid, 1200 px maximum, with outer margins of `clamp(20px, 5vw, 80px)`. No centred stacks of three equal cards.
-
-**Workspace**
+**App shell** (`components/shell/app-shell.tsx`): "/" and the signed-in pages. Not on `/how-it-works`, `/privacy`, `/sign-in` or the error pages, which use the top bar without the sidebar.
 
 ```
-+------------------------------------------------------------------+
-| SourceLens   Supplier Agreement  v2  214 pp      scope   account |  48
-+----------+-----------------------------------+-------------------+
-| DOCUMENTS|                                   | YOU ASKED         |
-| Supplier |      +-----------------------+    | What is the       |
-|  v2 214pp|      |                       |    | notice period?    |
-| Policy   |      |   PDF page (white)    |    |                   |
-|  v1  38pp|      |   on canvas well      |    | Either party may  |
-|          |      |  |####### cited ###|  |    | end the agreement |
-|          |      |                       |    | with 60 days'     |
-| + Upload |      +-----------------------+    | written notice.¹  |
-|          |                p. 14 / 214        | SOURCES           |
-|          |                                   | 1  p. 14  "…"     |
-|          |                                   | ----------------- |
-|          |                                   | Ask a question    |
-+----------+-----------------------------------+-------------------+
-   248               56%                              44%
++----------------------------------------------------------------------------+
+| [=] [logo]  [+ New]          (header slot)            Sign in  Get started  |  56
++-------------------+--------------------------------------------------------+
+| [+ New chat]      |                                                        |
+| Chats             |        Chat with any document, video or web page       |
+|  Contract terms   |                                                        |
+| Documents         |   +-- tool card (glow behind) -----------------------+  |
+|  [doc] Supplier   |   | (Chat) Summary Flashcards Slides AI Writer Research|
+|  All documents    |   |  Chat with any [file], [video] or [website]       |  |
+| Tools             |   |  [ dashed dropzone ]   [ paste box            ]   |  |
+|  Chat, Summary..  |   +---------------------------------------------------+  |
+| Sources           |      Try it with sample documents                      |
+|  YouTube, Web     |   feature cards · how it works · questions · footer    |
+| [sign-in card]    |                                                        |
++-------------------+--------------------------------------------------------+
+      256 px
 ```
 
-- Top bar 48 px. Document rail 248 px, collapsing to 56 px. Reader and conversation split 56 / 44 and resizable, with minimum widths of 420 and 360 px.
-- The reader sits on `--canvas`; pages are `--surface`.
-- The conversation column holds the reading measure with 24 px padding.
+- **Top bar** (`top-bar.tsx`): 56 px, `background`, bottom border, sticky. Left: sidebar toggle (PanelLeft, labelled), the logo as one link to "/" (the mark alone under 640 px), a "New" outline button to `/?new=1`. Middle: `HeaderSlot` (one line of page context; the workspace does not use it, see Workspace). Right: "Sign in" (ghost) and "Get started" (primary) when signed out; the account menu when signed in (initial avatar, "Guest" badge, Library, Receipts, Account, link Google for guests, Sign out).
+- **Sidebar** (`app-sidebar.tsx`): 256 px, `sidebar` colour, docked from 1024 px and toggled from the top bar (the choice is kept in localStorage `sl-sidebar`); below 1024 px a sheet from the left that traps focus and closes on Escape or after a click. Sections: New chat, Chats (recent 20), Documents (`sidebar/sidebar-documents.tsx`, the folders work extends it), Tools (`/?tool=…`), Sources (`/?source=youtube|web`); at the bottom a sign-in card (signed out) or the guest notice (guests), then Library, Receipts, Account. Signed out, it makes no API call.
+- **Home** (`app/(home)/page.tsx`): centred column, max 960 px: a white Outfit headline (no gradient text: the indigo end is unreadable on night), the subtitle, the tool card (`components/home/tool-card.tsx`, wired by `components/import/home-tool-card.tsx`), "Try it with sample documents", four feature cards, three steps, questions (native `<details>`), then the footer.
+- **Workspace** (`components/workspace/workspace.tsx`): fills the height below the top bar (`h-app`, or `flex-1 min-h-0` inside `main`); the shell sidebar holds documents and chats, so the workspace has no rail of its own. From 1024 px two resizable panes: the document on the left, the panel on the right (420 px to start, 340 px to 60%). Below 1024 px a segmented control switches between "Document" and "Chat and tools"; a citation clicked in the panel switches to the document and offers "Back to …". Above the viewer, a document header (`document-header.tsx`): title, source chip (`sourceIcon`), "Open the original page" or "Open on YouTube" for web and video sources, the version badge, the status (indexing progress from real page counts, "Ready · N pages read", warnings as buttons that open the page) and the Brief toggle. YouTube documents add a collapsible "Watch the video" player (youtube-nocookie, nothing loads until opened); a citation that starts with a `[m:ss]` timestamp opens it at that second. The panel has pill tabs Chat, Summary, Flashcards, Slides, Writer, Research, kept in `?tool=`; every tool result is plain text with coral citation numerals that jump the viewer and highlight the cited lines. No footer: the shell draws none; pages that want it render `<SiteFooter />` themselves. The reader's canvas is `card`; the PDF page stays `page` white; the highlight fades in (no clip-path sweep over the blend layer).
+- **Folders** (`components/folders/`): in the sidebar's Documents section each folder is a collapsible row (chevron, folder icon, name, count, a menu shown on hover or focus and always on touch at 44 px), "Unfiled" last; a document row can be dragged onto a folder with a mouse, and every document row has a "Move to folder" menu (the keyboard path). In the library, folder filter chips are `aria-pressed` toggle buttons kept in `?folder=`. Settings-style sections use `SettingsCard` (`components/account/settings-card.tsx`); long-form pages use `SectionTitle` (`components/marketing/section-title.tsx`).
+- **Footer** (`site-footer.tsx`; home, `/how-it-works`, `/privacy`): the logo and one sentence; columns Tools, Sources, Product, Project (source code, the only external link); "© 2026 SourceLens". No ratings, no social icons.
+- **Links and the security policy:** "/" and the signed-in pages carry a per-request nonce policy; `/how-it-works` and `/privacy` are static. A link from a static page to a nonce page is a full page load (`components/shell/document-link.tsx`); the top bar's `variant="public"` and the footer do this already.
+- **Breakpoints:** under 640 px the logo becomes the mark; under 768 px one column, the tool card's boxes stack and touch targets are 44 px; under 1024 px the sidebar is a sheet. No horizontal scroll at 320 px.
 
----
+## 8. States
 
-## 5. Components
+- **Loading:** skeletons shaped like the content (`Skeleton`, static, no shimmer loop) inside a `role="status"` region with a label.
+- **Progress:** named steps with a status icon and counts, announced politely. A progress bar only when it measures something real.
+- **Errors:** what happened, then what to do, with the action as a button: "This web page could not be read. Check the address, or paste the text instead." Never raw error text, never document text in an error. Neutral styling (icon and words), never coral.
+- **Empty:** one sentence and one action ("No chats yet").
 
-**Buttons.** Square, 36 px high (44 px on touch), Geist 14 / 500. Primary: indigo fill, white text. Secondary: 1 px `--rule-strong` border on paper. Tertiary: text with a 1 px underline offset 3 px; the underline thickens on hover. One primary button per view.
+## 9. Motion
 
-**Inputs.** White, 1 px `--rule-strong` border, 40 px high, label above in `ui-sm` 500. Errors appear below with an icon and a sentence that says what to do.
+- 150–200 ms, `ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`); animate opacity and a small translate (4–8 px) only. Never `transition: all`.
+- Hover colour changes may be instant. No loops except a spinner while something is actually working.
+- No animated `mix-blend-mode`, `clip-path` or `filter` on large areas. The old landing's live proof animated a `clip-path` over a `mix-blend-mode: multiply` layer; that is the likely source of the live site's "GPU stall due to ReadPixels" console warnings (not reproduced here), and it is gone. The home's glow is a static blur; nothing on the home animates it.
+- `<MotionConfig reducedMotion="user">` and the CSS `prefers-reduced-motion` block switch movement off.
 
-**Composer.** A writing line, not a chat box: white surface, hairline above, growing textarea, an "Ask" button. A hint row in `meta`: `Enter to ask · Shift+Enter for a new line · Asking: this document`.
+## 10. Accessibility (WCAG 2.2 AA)
 
-**Answer.** No bubbles, no avatars.
+- Contrast as measured in BRAND.md and section 2: white, mist, gray, violet light and coral all pass on night, surface and raised; violet and indigo never carry text on night; white never sits on coral.
+- A 2 px `ring` (violet light on dark) with a 2 px offset on every focusable element.
+- Keyboard paths: skip link → top bar → sidebar → main. The dropzone opens the file picker from its Upload button; Enter in the paste box submits, Shift+Enter adds a line. Escape closes the mobile sidebar and every dialog.
+- 44 px touch targets on coarse pointers. Landmarks: `header`, `nav` (sidebar, labelled), `main#main`, `footer`; one `h1` per page.
+- Links navigate, buttons act. Status is never colour alone. Destructive actions are confirmed and state their consequences.
 
-1. `label`: YOU ASKED. Then the question in `ui` 500.
-2. The answer in `reading`.
-3. `label`: SOURCES. A numbered list with hanging mono numerals. Each item: `meta` line (title · v2 · p. 14) and the quoted text in `quote`, three lines then "more".
-4. The record line in `meta`, muted: a check icon and `5 statements checked against 4 passages · 0 removed · 8.2 s`. It opens the step trace.
+## 11. Product rules that stay
 
-**Citation numeral.** A `<button>` rendered as a superscript indigo numeral in `cite`. Hit area at least 24 by 24 px. Label: "Source 2: Supplier Agreement, page 14".
+- Every claim shows its citation numbers. A citation opens the page and highlights the cited lines with `mark` (translucent coral, the brand's evidence colour; an earlier brief said yellow, the brand overrides it), plus a 2 px coral rule on the left of the block, so it is visible without colour.
+- Titles, page numbers and quotes come from the database, never from model output.
+- Answers and tool output render through the allow-listed Markdown component: no images, no links, no raw HTML.
+- No fake social proof; no AI detector (its verdict cannot be checked against a source); no third-party logos, names, copy or SVGs: we take patterns from other products, never their assets. The only external link is the source code.
 
-- Hover or focus: indigo-wash behind the numeral, a 2 px coral mark under the sentence it supports, and a preview highlight in the reader.
-- Click or Enter: the reader jumps and the highlight is pinned.
-- `[` and `]` move between citations. `Esc` clears the pin.
+## 12. Voice
 
-**Highlight on the page.** `--mark` with `mix-blend-mode: multiply` over the cited lines, plus a 2 px indigo rule down the left edge of the block and a small indigo flag carrying the citation number. The rule and flag are what make it visible to someone who cannot see the tint.
+Plain, specific and friendly. Sentence case, numerals for counts, no exclamation marks. Write "Not found in your documents", not "Oops"; "Delete permanently", not "Remove"; "Ask", not "Send". Never promise what the system cannot check: no "100% accurate".
 
-**Not found.** A block with a 2 px caution rule on the left. Title in `ui` 600: "Not found in your documents". Then `label`: CLOSEST PASSAGES, NOT AN ANSWER, and up to three passages.
+## 13. For coding agents
 
-**Statements removed.** One line with a caution icon: "2 statements were removed because the cited text did not support them."
-
-**Progress trace.** A vertical list on a 1 px rule. Each step: status glyph, label in `ui-sm`, count in `meta` (animated with NumberFlow). The active step's label shimmers. The list is an `aria-live="polite"` region.
-
-**Document row.** Title in `ui` 500, truncated in the middle so the file extension and version stay visible. Below, in `meta`: `v2 · 214 pp · 2 pages not read`. Status is words plus an icon. Selected: indigo-wash and a 2 px indigo rule on the left. Overflow menu: View brief, Replace with a new version, Delete permanently.
-
-**Version chip.** `meta`, 1 px `--rule-strong` border: `v2`. Stale: caution text, `v1 · replaced`.
-
-**Dialogs.** Square, paper, 1 px `--rule-strong`, title in `title`. A destructive dialog lists exactly what will be removed, with counts. Focus starts on Cancel.
-
-**Toasts (Sonner).** White surface, 1 px rule, square. One at a time. Confirmations and undo only; anything the user must act on is inline.
-
-**Tables in answers.** Mono uppercase headers, hairline row rules, tabular numerals, no stripes. Wide tables scroll inside their own container.
-
-**Receipt.** Geist Mono throughout, dashed rules, counts right-aligned, like a till slip.
-
-**Empty states.** A `label`, one serif sentence, one action. No illustrations of robots or sparkles.
-
----
-
-## 6. Depth
-
-Nearly flat.
-
-- Rules do the work shadows usually do.
-- Two things cast a shadow: a PDF page on the canvas (`0 1px 0 var(--rule), 0 8px 24px -12px rgb(25 25 25 / 0.18)`) and floating layers (popovers, dialogs).
-- No blur, no glass, no gradients, no glow.
-
----
-
-## 7. Motion
-
-### 7.1 Rules
-
-- Motion explains a change of state. It never decorates.
-- Animate `opacity`, `transform` and `clip-path` only. Never `transition: all`.
-- Durations: 120 ms for hover and press, 180 ms for small entrances and exits, 300 ms for the highlight sweep. Easing: `cubic-bezier(0.22, 1, 0.36, 1)`.
-- Animations are interruptible. Nothing blocks input.
-- No loops, except the shimmer on the active progress step, which stops when the tab is hidden.
-- The app is wrapped in `<MotionConfig reducedMotion="user">`, and CSS has a `prefers-reduced-motion` block. With reduced motion, highlights appear instantly and the landing proof renders in its finished state.
-
-### 7.2 Workspace moment: the citation jump
-
-On click: the reader scrolls so the cited block is centred; the mark sweeps left to right across each cited line with a `clip-path` reveal (300 ms, 40 ms stagger per line); the indigo rule and flag fade in (180 ms).
-
-### 7.3 Landing moment: the live proof
-
-Two specimens side by side, built in the DOM with real text: a typeset answer on the left, a document page on the right.
-
-1. 400 ms after first paint, numeral ¹ takes an indigo wash.
-2. A thin indigo connector draws from the numeral to the cited line (SVG path, 500 ms).
-3. A coral marker stroke with a slightly irregular hand-drawn edge sweeps across that line (600 ms).
-4. The same for ² and ³, 900 ms apart. Then it stops.
-5. After that it is interactive: hovering or focusing a numeral redraws its link.
-
-Built with Motion and SVG. No canvas, no WebGL, no video. The headline is text, so the largest paint is not waiting on the animation.
-
----
-
-## 8. Responsive behaviour
-
-| Width | Behaviour |
-|---|---|
-| Under 768 px | Two tabs: Reader and Answers. Documents in a bottom drawer. Tapping a citation switches to the Reader and shows a "Back to answer" control. The composer sticks to the bottom and respects the safe area. Touch targets are 44 px. |
-| 768 to 1023 px | Document rail collapsed to icons; reader and conversation side by side. |
-| 1024 px and up | Full three-region workspace. |
-| 1440 px and up | Content widths hold; margins grow. |
-
-No horizontal scrolling at 320 px. Check every screen at 390, 768 and 1440 px.
-
----
-
-## 9. Accessibility
-
-Target: WCAG 2.2 AA.
-
-- Everything works from the keyboard. Visible `:focus-visible` ring: 2 px indigo, 2 px offset.
-- A skip link, landmarks and one `h1` per page.
-- Citations are buttons with full labels. The cited text is also in the Sources list as real text, so the evidence never depends on seeing the PDF canvas.
-- Progress and results are announced through polite live regions.
-- Status is never colour alone: an icon and words every time.
-- Usable at 200% zoom and with text spacing overrides.
-- Links navigate; buttons act. No `div` with a click handler.
-- Destructive actions are confirmed and state their consequences.
-
----
-
-## 10. Voice
-
-Plain, specific and calm. The product reports; it does not perform.
-
-| Write | Not |
-|---|---|
-| Not found in your documents | Oops! I couldn't find that |
-| 2 statements were removed because the cited text did not support them | Some content may be inaccurate |
-| Delete permanently | Remove |
-| Replace with a new version | Update |
-| Ask | Send |
-| Pages 87 and 88 are scanned images and were not read | Some pages could not be processed |
-| Asking is paused until tomorrow. Reading and deleting still work. | Rate limit exceeded |
-
-- Sentence case. Numerals for counts. No exclamation marks.
-- The product does not say "I think" or "I believe". It says what the documents say and where.
-- An error says what happened, then what to do.
-- Never promise what the system cannot check: no "100% accurate", no "fully secure".
-
----
-
-## 11. Do and do not
-
-**Do**
-
-- Start from the shadcn Sera style on Base UI and override it with the tokens above.
-- Check `components/ui/` before writing a component, then the shadcn registry, then build.
-- Give every screen its loading, empty, error and long-content states.
-- Keep state the user would want to share or return to (document, page, pinned citation) in the URL.
-
-**Do not**
-
-- Add a second animated element to a page that already has its standout moment.
-- Use coral for anything that is not evidence.
-- Use gradients, glows, glass, bento grids, chat bubbles, sparkle icons or emoji.
-- Round a corner, add a card around a list, or centre three equal feature cards.
-- Show a confidence percentage, a fake typing effect or a progress bar that is not measuring something real.
-
----
-
-## 12. For coding agents
-
-1. Read this file and the path-scoped frontend rules before any interface task.
-2. Use the shadcn skill and MCP server for component source and current API. On Base UI, composition uses the `render` prop, not `asChild`.
-3. After any visual change, take Playwright screenshots at 390, 768 and 1440 px and look at them. Then run the keyboard pass on the changed screen.
-4. Before calling interface work finished, run the Vercel `web-design-guidelines` review on the changed files and fix what it finds.
-5. If a design decision here turns out wrong in practice, change this file in the same commit and say why.
+1. Check `components/ui/` first, then the shadcn registry (Base UI flavour), then build.
+2. Use the tokens and utilities in `globals.css`; never a hex value, never `dark:`, never `text-primary` for body text on night (use `text-link`).
+3. Use the `Logo` component for the brand, `sourceIcon` for source kinds, `SiteFooter` only on pages that are not the workspace.
+4. After a visual change, screenshot 390, 768 and 1440 px and do a keyboard pass.
+5. If a rule here is wrong in practice, change this file in the same change and say why.

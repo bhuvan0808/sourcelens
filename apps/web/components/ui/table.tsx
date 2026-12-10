@@ -2,8 +2,8 @@ import { cn } from "cn";
 import type * as React from "react";
 
 /**
- * DESIGN.md section 5, "Tables": mono uppercase headers, hairline row rules, tabular numerals,
- * no stripes. Wide tables scroll inside their own container.
+ * Tables: sentence-case headers in `type-label`, hairline row rules, tabular numerals, no
+ * stripes. Wide tables scroll inside their own container.
  */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
@@ -21,7 +21,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b [&_tr]:border-rule-strong", className)}
+      className={cn("[&_tr]:border-b [&_tr]:border-border", className)}
       {...props}
     />
   );
@@ -35,7 +35,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn("border-t border-rule-strong font-medium [&>tr]:last:border-b-0", className)}
+      className={cn("border-t border-border font-medium [&>tr]:last:border-b-0", className)}
       {...props}
     />
   );
@@ -46,7 +46,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-rule aria-selected:bg-accent data-selected:bg-accent",
+        "border-b border-border aria-selected:bg-accent data-selected:bg-accent",
         className,
       )}
       {...props}

@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type * as React from "react";
 
-/** A mono uppercase eyebrow (`type-label`): section numbers like "01", or a divider with words. */
+/** A small sentence-case eyebrow (`type-label`): section numbers like "01", or a divider with words. */
 const markerVariants = cva(
   "group/marker relative flex min-h-4 w-full items-center gap-2 text-left type-label text-muted-foreground [&_svg:not([class*='size-'])]:size-4",
   {
