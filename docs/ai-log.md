@@ -313,3 +313,9 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 - **What was wrong.** The AI told the README's writer that the adversarial review found 2 high, 6 medium and 12 low issues. It had counted from the three reports' summaries without adding them up correctly. The reports hold 2 high, 7 medium and 11 low.
 - **How it was caught.** The agent that compiled this log counted the findings in the journals and reported the difference.
 - **Fix.** The README is corrected in the commit that adds these entries.
+
+## 2026-12-10 · A scripted edit turned three files to Windows line endings
+
+- **What was wrong.** While integrating the `ui-v2` work, the AI moved three web modules (`lib/api/imports.ts`, `folders.ts`, `tools.ts`) onto the shared `API_ROUTES` table with a small Python script. Python's text mode on Windows writes `\r\n`, so all three files were rewritten with CRLF line endings.
+- **How it was caught.** `biome check .` reported a formatting error on every line of the three files.
+- **Fix.** `biome check --write` on those files restored LF; later scripted edits pass `newline="\n"`. Not committed yet (the integration run made no commits).

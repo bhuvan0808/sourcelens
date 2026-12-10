@@ -124,8 +124,10 @@ Build in this order. A tier starts only when the tier above passes its gates (se
 | Web search or any model tools | A model that reads untrusted documents, holds private data and can reach the network is the combination to avoid. |
 | A full OCR pipeline | Detecting and reporting scanned pages is honest; a quality OCR pipeline is not a 48-hour job. |
 | Email and password sign-in | Needs a mail provider and a sending domain; adds password storage and recovery flows. |
-| Dark mode | One theme done well. |
-| Billing, mobile apps, audio overviews, folders | Not what the six quotes asked for. |
+| A light/dark switch | The brand's dark theme is the default; light tokens exist for light sections only (docs/DESIGN.md). |
+| Billing, mobile apps, audio overviews, an AI detector | Not what the six quotes asked for; an AI detector's verdict cannot be checked against a source (invariant 6). |
+
+Added on 10 December 2026 at the owner's request (branch `ui-v2`): imports of Word, PowerPoint, text, Markdown, CSV and HTML files (converted in the browser), pasted text, public web pages and PDF links, and public YouTube videos (transcribed by Gemini's free tier behind the Gemini consent); the Summary, Flashcards, Slides, AI Writer and Research tools, verified like answers; and folders. Every source is laid out as a PDF by the API and indexed like an upload.
 
 ### 2.4 Against ChatPDF, honestly
 
@@ -701,7 +703,12 @@ All routes need a valid token except the health checks. Anything the caller does
 | `GET /documents/:id` | Status, active version, coverage, brief |
 | `GET /documents/:id/file` | Streams the active version's bytes |
 | `DELETE /documents/:id` | Revokes access and enqueues the purge; returns a receipt ID |
+| `POST /imports/text` | Blocks a browser converted (Word, PowerPoint, text, Markdown, CSV, HTML) or pasted text, laid out as a PDF and indexed like an upload; its own 4.5 MB JSON limit after authentication; 413 past 1,500,000 characters or the plan's pages; 415 when more than 20% of the characters cannot be drawn |
+| `POST /imports/url` | A public web page or PDF link, fetched by the API with private addresses refused before connecting and after every redirect (at most 3), 10 MB, 20 s; 20 an hour per user; the source line "Web page: <url> · Read on <date>" |
+| `POST /imports/youtube` | A public YouTube video, transcribed by Gemini's free tier: 503 where Gemini is not offered, 409 `fallback_consent_required` without Gemini consent; 10 an hour per user; a `model_usage` row names the document so its receipt lists Google |
 | `POST /ask` | Server-Sent Events (section 8.6) |
+| `POST /tools/:kind` | Summary, Flashcards, Slides, Writer, Research: the /ask guard and limits (one question per run), then Server-Sent Events of `ToolEvent`; every sentence cites units and passes the mechanical checks, the judge and the lifecycle recheck; labels must be plain text whose numbers appear in the cited units; nothing is saved |
+| `GET /folders`, `POST /folders`, `PATCH /folders/:id`, `DELETE /folders/:id`, `PATCH /documents/:id/folder` | Folders (at most 50, names up to 80 characters, unique ignoring case); deleting a folder leaves its documents unfiled; a composite foreign key keeps a document's folder in the same owner |
 | `GET /conversations`, `GET /conversations/:id`, `DELETE /conversations/:id` | Saved conversations |
 | `GET /receipts`, `GET /receipts/:id` | Deletion receipts |
 | `GET /usage` | Today's quota use |
@@ -918,16 +925,22 @@ Every state is designed: first visit, uploading, indexing with stage names, read
 
 Install only what is in the first two columns. Anything else needs a reason written in the pull request.
 
+The look is "clear, friendly and fast" (`docs/DESIGN.md`, December 2026) in the SourceLens brand (`sourcelens-brand-kit/sourcelens-brand/BRAND.md`): a SaaS shell, dark by default on night `#0E081E`, with a top bar, a sidebar, a home tool card and pill tabs; Outfit headings and Inter body text from `next/font`; the logo from the kit, never retyped.
+
 | Use | Optional, one at most per page | Do not use |
 |---|---|---|
-| **shadcn/ui on Base UI**, Sera style, restyled with our tokens | **Magic UI** Animated Beam or Text Highlighter, as raw material for the landing proof | **Aceternity UI**, **Eldora UI**: the glow-and-gradient look this design avoids |
-| **shadcn typeset** for answer and long-form text | **Animate UI** primitives for tabs or accordion transitions | **Bencho**: playful motion and interface sounds |
-| **shadcn chat components**: Message Scroller, Marker, Trace | **React Bits**: one text reveal for the landing headline if the custom one falls short | **Vaul**: unmaintained since 2024; shadcn's Drawer is now built on Base UI |
-| **Sonner** for toasts; one toast system | **cmdk** through shadcn Command, for a command palette (stretch) | **BoardUI**, **AffectUI**, **RareUI**, "Beautiful UI": unverified, immature or not found |
-| **Motion** for the two standout moments | **lucide-animated** for two or three icons | **21st.dev Magic**: paid generation |
-| **NumberFlow** for counters in the progress trace | | **Lenis**, particles, aurora, spotlight, 3D tilt, logo marquees, WebGL backgrounds |
-| **Lector** for the PDF pane | | A second toast, icon or animation library |
-| **lucide-react** icons; **react-markdown** with an allow-list | | |
+| **shadcn/ui on Base UI**, Sera style, restyled with our tokens (Button, Card, pill Tabs, Accordion, Dialog, Sheet, Menu, Tooltip, Badge, Kbd, Skeleton) | **Animate UI** primitives for tabs or accordion transitions | **Aceternity UI**, **Eldora UI** and similar effect kits |
+| **shadcn typeset** for answer and long-form text | **cmdk** through shadcn Command, for a command palette (stretch) | **Bencho**: playful motion and interface sounds |
+| **shadcn chat components**: Message Scroller, Marker, Trace | **lucide-animated** for two or three icons | **Vaul**: unmaintained since 2024; shadcn's Drawer is now built on Base UI |
+| **Sonner** for toasts; one toast system | | **BoardUI**, **AffectUI**, **RareUI**, "Beautiful UI": unverified, immature or not found |
+| **Motion** for small state changes (150 to 200 ms) | | **21st.dev Magic**: paid generation |
+| **NumberFlow** for counters in the progress trace | | **Lenis**, particles, aurora, spotlight, 3D tilt, logo marquees, WebGL, canvas or video backgrounds |
+| **Lector** with pdf.js for the PDF pane | | A second toast, icon or animation library |
+| **lucide-react** icons (stroke 1.75); **react-markdown** with an allow-list | | Third-party brand assets: logos, names, copy or SVG files of other products |
+| **react-dropzone** for the home dropzone; **nuqs** for URL state; **TanStack Query** for API data | | |
+| **mammoth** (Word), **jszip** (PowerPoint and other zipped Office files) and **pptxgenjs**, each loaded with a dynamic `import()` only when that file type or tool is used, never in the first page load | | |
+
+Gradients and glow: a soft glow behind the home tool card (the brand gradient, blurred, static) and gradient hero words are allowed, at most one gradient element per page, never under body text and never on buttons (BRAND.md; on night, gradient words would need the indigo end, which is unreadable, so the home uses a plain white heading). No WebGL, particles or 3D.
 
 Notes on your list:
 
