@@ -11,43 +11,41 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import {
+  readSidebarCookie,
+  SIDEBAR_COOKIE,
+  sidebarCookieString,
+  sidebarOpenFromCookie,
+} from "@/components/shell/sidebar-cookie";
+
 /**
  * The left sidebar's state (DESIGN.md section 7).
  * - From 1024 px it is docked; the top bar's toggle shows or hides it, and the choice is kept in
- *   localStorage ("sl-sidebar": "open" | "closed"). The server always renders it open, so a
- *   person who closed it sees it close right after the page loads.
+ *   the "sl-sidebar" cookie ("open" | "closed", SameSite=Lax, a year). The server layouts read
+ *   it and pass `initialDocked`, so the first render is already right: no flash after load.
  * - Below 1024 px it is a sheet from the left; the same toggle opens it.
  */
 
-const STORAGE_KEY = "sl-sidebar";
 const CHANGE_EVENT = "sl-sidebar-change";
+/** Where an earlier version kept the choice; read once and moved into the cookie. */
+const LEGACY_STORAGE_KEY = SIDEBAR_COOKIE;
 /** Tailwind's `lg` breakpoint, where the sidebar docks. */
 export const DOCKED_QUERY = "(min-width: 1024px)";
 
-function readDocked(): boolean {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) !== "closed";
-  } catch {
-    return true;
-  }
+function readDocked(fallback: boolean): boolean {
+  const value = readSidebarCookie(document.cookie);
+  return value === null ? fallback : sidebarOpenFromCookie(value);
 }
 
 function writeDocked(open: boolean) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, open ? "open" : "closed");
-  } catch {
-    // Storage can be off (private mode): the choice then lasts for this page only.
-  }
+  // biome-ignore lint/suspicious/noDocumentCookie: one fixed, non-secret preference built by sidebarCookieString; the Cookie Store API is not in every browser we support.
+  document.cookie = sidebarCookieString(open, window.location.protocol === "https:");
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 function subscribe(onChange: () => void) {
-  window.addEventListener("storage", onChange);
   window.addEventListener(CHANGE_EVENT, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(CHANGE_EVENT, onChange);
-  };
+  return () => window.removeEventListener(CHANGE_EVENT, onChange);
 }
 
 function subscribeWidth(onChange: () => void) {
@@ -74,8 +72,21 @@ interface SidebarContextValue {
 
 const SidebarContext = createContext<SidebarContextValue | null>(null);
 
-export function SidebarProvider({ children }: { children: ReactNode }) {
-  const docked = useSyncExternalStore(subscribe, readDocked, () => true);
+export function SidebarProvider({
+  children,
+  initialDocked = true,
+}: {
+  children: ReactNode;
+  /** What the server read from the cookie: hydration starts from it, so nothing moves on load. */
+  initialDocked?: boolean;
+}) {
+  // The server's value while hydrating; the cookie itself afterwards (a page restored by the
+  // back button may carry an older server value).
+  const docked = useSyncExternalStore(
+    subscribe,
+    () => readDocked(initialDocked),
+    () => initialDocked,
+  );
   const dockedWidth = useSyncExternalStore(subscribeWidth, readDockedWidth, () => true);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -84,10 +95,22 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
     if (dockedWidth) setSheetOpen(false);
   }, [dockedWidth]);
 
-  const toggle = useCallback(() => {
-    if (readDockedWidth()) writeDocked(!readDocked());
-    else setSheetOpen((open) => !open);
+  // Once: a choice an earlier version kept in localStorage moves into the cookie.
+  useEffect(() => {
+    try {
+      const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy === null) return;
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+      if (readSidebarCookie(document.cookie) === null) writeDocked(sidebarOpenFromCookie(legacy));
+    } catch {
+      // Storage can be off (private mode): nothing to move.
+    }
   }, []);
+
+  const toggle = useCallback(() => {
+    if (readDockedWidth()) writeDocked(!readDocked(initialDocked));
+    else setSheetOpen((open) => !open);
+  }, [initialDocked]);
 
   const expanded = dockedWidth ? docked : sheetOpen;
   const value = useMemo(

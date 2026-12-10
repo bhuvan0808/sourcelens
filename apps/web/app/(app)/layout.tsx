@@ -1,8 +1,9 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/shell/app-shell";
+import { SIDEBAR_COOKIE, sidebarOpenFromCookie } from "@/components/shell/sidebar-cookie";
 import { PATHNAME_HEADER, signInHref } from "@/lib/auth/paths";
 import { getViewer } from "@/lib/auth/server";
 import { ViewerProvider } from "@/lib/auth/viewer-context";
@@ -19,9 +20,10 @@ export default async function AppLayout({ children }: Readonly<{ children: React
     redirect(signInHref(path));
   }
 
+  const sidebarOpen = sidebarOpenFromCookie((await cookies()).get(SIDEBAR_COOKIE)?.value);
   return (
     <ViewerProvider viewer={viewer}>
-      <AppShell>{children}</AppShell>
+      <AppShell sidebarOpen={sidebarOpen}>{children}</AppShell>
     </ViewerProvider>
   );
 }

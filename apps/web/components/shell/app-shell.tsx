@@ -18,10 +18,19 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
  * The shell draws no footer. `main` is a flex column that fills the height below the top bar, so
  * a page that needs a full-height area (the workspace) uses `h-app` or `flex-1 min-h-0`; a page
  * that wants the footer renders `<SiteFooter />` itself at its end (the home does).
+ *
+ * `sidebarOpen` is the docked sidebar's state as the server layout read it from the "sl-sidebar"
+ * cookie (`sidebarOpenFromCookie`), so the first render matches the person's choice.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  sidebarOpen = true,
+}: {
+  children: ReactNode;
+  sidebarOpen?: boolean;
+}) {
   return (
-    <SidebarProvider>
+    <SidebarProvider initialDocked={sidebarOpen}>
       <HeaderSlotProvider>
         <div className="flex min-h-dvh flex-col">
           <TopBar variant="app" />
