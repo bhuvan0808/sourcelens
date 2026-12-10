@@ -4,7 +4,7 @@
 // manifest.
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { DocumentDetail, DocumentSummary } from "@sourcelens/shared";
+import type { DocumentDetail, DocumentSummary, SourceKind } from "@sourcelens/shared";
 import { z } from "zod";
 import { adminClient, type Db } from "../db/clients.js";
 import {
@@ -98,8 +98,14 @@ export interface NewDocument {
   isSample: boolean;
   fileName: string;
   byteSize: number;
-  /** "uploading" for a browser upload; "queued" for a sample copied on the server. */
+  /** "uploading" for a browser upload; "queued" for a sample or an import made on the server. */
   status: "uploading" | "queued";
+  /** Where the PDF came from (default "pdf", an uploaded PDF). */
+  sourceKind?: SourceKind;
+  /** The public address of a web page or video the PDF was made from. */
+  sourceUrl?: string | null;
+  /** SHA-256 of the file, when the server already holds its bytes. */
+  sha256?: string | null;
 }
 
 /**
@@ -110,12 +116,16 @@ export async function createDocumentWithVersion(
   input: NewDocument,
 ): Promise<{ documentId: string; version: StoredVersionRow }> {
   const documentId = randomUUID();
-  const { error } = await adminClient().from("documents").insert({
-    id: documentId,
-    owner_id: input.ownerId,
-    title: input.title,
-    is_sample: input.isSample,
-  });
+  const { error } = await adminClient()
+    .from("documents")
+    .insert({
+      id: documentId,
+      owner_id: input.ownerId,
+      title: input.title,
+      is_sample: input.isSample,
+      source_kind: input.sourceKind ?? "pdf",
+      source_url: input.sourceUrl ?? null,
+    });
   if (error) throw error;
   try {
     const version = await insertVersion({
@@ -125,6 +135,7 @@ export async function createDocumentWithVersion(
       fileName: input.fileName,
       byteSize: input.byteSize,
       status: input.status,
+      sha256: input.sha256 ?? null,
     });
     if (!version) throw new Error("Version 1 already exists for a new document.");
     return { documentId, version };

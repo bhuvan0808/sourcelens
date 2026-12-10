@@ -95,6 +95,8 @@ export interface NewVersion {
   fileName: string;
   byteSize: number;
   status: "uploading" | "queued";
+  /** SHA-256 of the file, when the server already holds its bytes (an import). */
+  sha256?: string | null;
 }
 
 /**
@@ -115,6 +117,7 @@ export async function insertVersion(input: NewVersion): Promise<StoredVersionRow
       object_path: objectPathFor(input.ownerId, input.documentId, id),
       byte_size: input.byteSize,
       status: input.status,
+      sha256: input.sha256 ?? null,
     })
     .select(STORED_VERSION_COLUMNS)
     .single();
@@ -292,6 +295,23 @@ export async function inspectStoredPdf(
   }
   if (!head.equals(PDF_SIGNATURE)) return { kind: "not_pdf" };
   return { kind: "ok", bytes, sha256: hash.digest("hex") };
+}
+
+/**
+ * Stores a PDF the API made (an import) at one of the owner's version paths. Never overwrites:
+ * a path that already holds a file is an error.
+ */
+export async function uploadVersionObject(
+  ownerId: string,
+  path: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  assertOwnedPath(ownerId, path);
+  const { error } = await bucket().upload(path, bytes, {
+    contentType: PDF_MIME_TYPE,
+    upsert: false,
+  });
+  if (error) throw error;
 }
 
 /** Removes the owner's files. Removing a file that is already gone is not an error. */

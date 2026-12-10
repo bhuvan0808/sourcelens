@@ -98,14 +98,27 @@ export async function assertUploadRate(userId: string): Promise<void> {
 /**
  * The checks before a new upload, in this order: uploads paused, file size, document count and
  * storage against the plan, then the hourly upload rate. A replacement adds no document, so only
- * its bytes are checked against storage.
+ * its bytes are checked against storage. Also used by imports (imports/create.ts).
  */
-async function assertCanUpload(
-  caller: AuthContext,
+export async function assertCanUpload(
+  caller: Pick<AuthContext, "userId" | "isGuest">,
   byteSize: number,
   kind: "new_document" | "replacement",
 ): Promise<void> {
   await assertUploadsOpen();
+  await assertPlanRoom(caller, byteSize, kind);
+  await assertUploadRate(caller.userId);
+}
+
+/**
+ * File size, document count and storage against the caller's plan. Counts nothing, so imports
+ * call it before they do any work (with byteSize 0) as well as through assertCanUpload.
+ */
+export async function assertPlanRoom(
+  caller: Pick<AuthContext, "userId" | "isGuest">,
+  byteSize: number,
+  kind: "new_document" | "replacement",
+): Promise<void> {
   const plan = planFor(caller.isGuest);
   if (byteSize > plan.maxFileBytes) {
     throw new HttpError(
@@ -128,7 +141,6 @@ async function assertCanUpload(
       `This file would take you past your storage limit of ${megabytes(plan.maxStorageBytes)}. Delete a document to make room.`,
     );
   }
-  await assertUploadRate(caller.userId);
 }
 
 async function signedUploadOrUndo(
