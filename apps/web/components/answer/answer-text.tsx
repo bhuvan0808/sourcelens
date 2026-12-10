@@ -27,7 +27,7 @@ const SENTENCE_MARK =
   "decoration-coral decoration-2 underline-offset-[0.28em] [text-decoration-skip-ink:none] group-has-[[data-cite]:hover]/segment:underline group-has-[[data-cite]:focus-visible]/segment:underline group-has-[[data-cite][data-active]]/segment:underline";
 
 /**
- * The answer in Newsreader at the reading measure: each statement through the allow-listed
+ * The answer at the reading measure: each statement through the allow-listed
  * Markdown renderer, followed by its citation numerals.
  */
 export function AnswerText({

@@ -76,6 +76,8 @@ export interface ConversationPanelProps {
   activeJumpKey: string | null;
   /** A new id means: ask this question now. */
   askSignal: AskSignal | null;
+  /** The scope switch, shown in the composer. */
+  scopeControl?: React.ReactNode;
   className?: string;
 }
 
@@ -216,6 +218,7 @@ export function ConversationPanel({
   onJump,
   activeJumpKey,
   askSignal,
+  scopeControl,
   className,
 }: ConversationPanelProps): React.JSX.Element {
   const queryClient = useQueryClient();
@@ -482,7 +485,7 @@ export function ConversationPanel({
       <MessageScrollerProvider key={scroll.key} defaultScrollPosition="last-anchor">
         <MessageScroller>
           <MessageScrollerViewport aria-label="Conversation" onKeyDown={moveBetweenCitations}>
-            <MessageScrollerContent role="list" className="gap-0 px-4 py-6 sm:px-6">
+            <MessageScrollerContent role="list" className="gap-0 px-4 py-5 sm:px-5">
               {items.map((item) => {
                 const question = item.kind === "live" ? item.run.question : item.turn.question;
                 return (
@@ -490,7 +493,7 @@ export function ConversationPanel({
                     key={item.key}
                     scrollAnchor
                     role="listitem"
-                    className="border-t border-rule py-6 first:border-t-0 first:pt-0"
+                    className="py-4 first:pt-0"
                   >
                     <TurnView
                       question={question}
@@ -561,7 +564,7 @@ export function ConversationPanel({
         />
       );
     }
-    main = <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">{state}</div>;
+    main = <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-5">{state}</div>;
   }
 
   return (
@@ -581,6 +584,7 @@ export function ConversationPanel({
         block={block}
         placeholder={PLACEHOLDERS[kind]}
         scopeText={scopeLabel(documentIds)}
+        scopeControl={scopeControl}
         textareaRef={textareaRef}
       />
       <p role="status" className="sr-only">

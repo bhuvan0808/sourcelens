@@ -2,9 +2,11 @@
 
 import { QUESTION_MAX_CHARS } from "@sourcelens/shared";
 import { cn } from "cn";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import {
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -35,11 +37,12 @@ function counterBucket(length: number): number {
 }
 
 /**
- * DESIGN.md section 5, "Composer": a writing line, not a chat box. White surface, hairline above,
- * a textarea that grows with the question, one button and a hint row in `meta`. Enter asks,
- * Shift+Enter starts a new line, Ctrl or Cmd+Enter also asks. While an answer is being written
- * the button becomes Stop, in place, so focus stays on it. The textarea stays editable when
- * asking is blocked, so a question can be drafted while the reason is shown.
+ * The composer at the foot of the Chat tab: a rounded box on the raised surface with a textarea
+ * that grows with the question and the Ask button inside it, then a row with the scope switch
+ * and the keyboard hint. Enter asks, Shift+Enter starts a new line, Ctrl or Cmd+Enter also asks.
+ * While an answer is being written the button becomes Stop, in place, so focus stays on it. The
+ * textarea stays editable when asking is blocked, so a question can be drafted while the reason
+ * is shown.
  */
 export function Composer({
   value,
@@ -50,6 +53,7 @@ export function Composer({
   block,
   placeholder,
   scopeText,
+  scopeControl,
   textareaRef,
 }: {
   value: string;
@@ -64,6 +68,8 @@ export function Composer({
   placeholder: string;
   /** "this document", "3 documents", "all your documents". */
   scopeText: string;
+  /** The scope switch, shown under the box instead of the plain "Asking: …" words. */
+  scopeControl?: ReactNode;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const textareaId = useId();
@@ -125,9 +131,9 @@ export function Composer({
     <form
       aria-label="Ask a question"
       onSubmit={onSubmit}
-      className="shrink-0 border-t border-rule bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
+      className="shrink-0 border-t border-border bg-background px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
     >
-      <div className="flex items-end gap-3">
+      <div className="flex items-end gap-2 rounded-2xl border border-input bg-input-background p-1.5 pl-3 transition-[border-color] duration-150 focus-within:border-ring">
         <label htmlFor={textareaId} className="sr-only">
           Your question
         </label>
@@ -148,7 +154,7 @@ export function Composer({
           placeholder={placeholder}
           aria-invalid={emptyTried ? true : undefined}
           aria-describedby={describedBy}
-          className="max-h-48 min-h-10 flex-1 border-0 border-b border-input bg-transparent px-0 py-2"
+          className="max-h-48 min-h-9 flex-1 rounded-none border-0 bg-transparent px-0 py-1.5 shadow-none focus-visible:ring-0 focus-visible:outline-none"
         />
         <Button
           type={running ? "button" : "submit"}
@@ -157,8 +163,9 @@ export function Composer({
           disabled={!running && block !== null}
           focusableWhenDisabled
           aria-describedby={block ? blockId : undefined}
-          className="min-w-18"
+          className="min-w-18 rounded-xl"
         >
+          {running ? <SquareIcon aria-hidden="true" /> : <ArrowUpIcon aria-hidden="true" />}
           {running ? "Stop" : "Ask"}
         </Button>
       </div>
@@ -175,15 +182,17 @@ export function Composer({
         </div>
       ) : null}
 
-      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {scopeControl ? <div className="min-w-0">{scopeControl}</div> : null}
         <p id={hintId} className="min-w-0 type-meta text-muted-foreground">
           <span aria-hidden="true" className="pointer-coarse:hidden">
-            Enter to ask · Shift+Enter for a new line ·{" "}
+            Enter to ask · Shift+Enter for a new line
+            {scopeControl ? "" : " · "}
           </span>
           <span className="sr-only">
             Enter asks the question. Shift and Enter start a new line.{" "}
           </span>
-          Asking: {scopeText}
+          <span className={scopeControl ? "sr-only" : undefined}>Asking: {scopeText}</span>
         </p>
         {length >= COUNTER_FROM ? (
           <p

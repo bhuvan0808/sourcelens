@@ -27,9 +27,9 @@ export type TurnBody =
   | { kind: "unanswered" };
 
 /**
- * One question and what came of it (DESIGN.md section 5, "Answer"): no bubbles, no avatars.
- * The question sits under a YOU ASKED label; below it the live progress trace, which the
- * result replaces when it arrives.
+ * One question and what came of it: the question in a soft bubble on the right, the answer on
+ * the left with its citation numerals, sources, verification and provenance lines. Below the
+ * question, the live progress trace, which the result replaces when it arrives.
  */
 export function TurnView({
   question,
@@ -58,10 +58,10 @@ export function TurnView({
   const fade = animateResult && !reduceMotion;
 
   return (
-    <article aria-labelledby={headingId} className="flex flex-col gap-5">
-      <h3 id={headingId} className="flex max-w-measure flex-col gap-1">
-        <span className="type-label text-muted-foreground">You asked</span>
-        <span className="type-ui font-medium whitespace-pre-wrap wrap-break-word text-foreground">
+    <article aria-labelledby={headingId} className="flex flex-col gap-4">
+      <h3 id={headingId} className="flex justify-end">
+        <span className="sr-only">You asked: </span>
+        <span className="max-w-[85%] rounded-2xl rounded-br-md bg-primary-soft px-4 py-2.5 type-ui font-medium whitespace-pre-wrap wrap-break-word text-foreground">
           {question}
         </span>
       </h3>
@@ -126,7 +126,10 @@ function TurnResult({
         <RuledNote
           tone="caution"
           icon={
-            <ShieldAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-caution" />
+            <ShieldAlertIcon
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-status-warning"
+            />
           }
           title="Free providers need your permission"
           action={
@@ -202,8 +205,8 @@ function RuledNote({
     <div
       className={
         tone === "caution"
-          ? "max-w-measure border-l-2 border-caution py-1 pl-4"
-          : "max-w-measure border-l-2 border-rule-strong py-1 pl-4"
+          ? "max-w-measure rounded-2xl border border-status-border bg-status-warning-soft p-4"
+          : "max-w-measure rounded-2xl border border-border bg-card p-4"
       }
     >
       <p className="flex items-start gap-2 type-ui font-medium text-foreground">

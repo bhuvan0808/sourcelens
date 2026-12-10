@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { EmptyState } from "@/components/common/empty-state";
@@ -26,9 +27,15 @@ export function EmptyConversation({
 }) {
   const examplesId = useId();
   return (
-    <div className="flex flex-col items-start gap-3 py-10">
-      <p className="type-label text-muted-foreground">{LABELS[kind]}</p>
-      <p className="max-w-measure type-reading text-foreground">
+    <div className="flex flex-col items-start gap-3 py-8">
+      <span
+        aria-hidden="true"
+        className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-link"
+      >
+        <MessageCircleIcon className="size-5" />
+      </span>
+      <h3 className="type-title text-foreground">{LABELS[kind]}</h3>
+      <p className="max-w-measure type-ui text-foreground-soft">
         Every sentence of an answer is checked against the passage it cites before you see it.
       </p>
       <div className="mt-4 flex w-full max-w-measure flex-col gap-2">
@@ -41,7 +48,7 @@ export function EmptyConversation({
               <Button
                 variant="outline"
                 onClick={() => onPick(question)}
-                className="h-auto min-h-9 w-full justify-start py-2 text-left whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-11"
+                className="h-auto min-h-10 w-full justify-start rounded-xl border-border bg-card py-2 text-left whitespace-normal hover:border-border-strong pointer-coarse:h-auto pointer-coarse:min-h-11"
               >
                 {question}
               </Button>

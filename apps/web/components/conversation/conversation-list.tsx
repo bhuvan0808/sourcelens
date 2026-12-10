@@ -170,7 +170,7 @@ function ConversationRow({
  * DESIGN.md section 5, "Dialogs": a destructive dialog lists exactly what will be removed, with
  * counts, and focus starts on Cancel. The documents are never touched.
  */
-function DeleteConversationDialog({
+export function DeleteConversationDialog({
   conversation,
   onClose,
   onDeleted,
@@ -254,6 +254,7 @@ function DeleteConversationDialog({
               if (id !== null) remove.mutate(id);
             }}
           >
+            <Trash2Icon aria-hidden="true" />
             {remove.isPending ? "Deleting…" : "Delete conversation"}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -7,15 +7,15 @@ import { Workspace } from "@/components/workspace/workspace";
 export const metadata: Metadata = { title: "Workspace" };
 
 /**
- * Read a document and ask about it: the rail, the reader and the conversation. Data loads in the
- * browser through the API. The URL state (`doc`, `c`, `scope`) is read with nuqs, which reads
- * the search params and so renders inside a Suspense boundary.
+ * Read a document and work with it: the viewer, then Chat and the tools in the right panel. Data
+ * loads in the browser through the API. The URL state (`doc`, `c`, `scope`, `tool`) is read with
+ * nuqs, which reads the search params and so renders inside a Suspense boundary.
  */
 export default function WorkspacePage() {
   return (
     <Suspense
       fallback={
-        <div className="h-[calc(100dvh-3rem-1px)]">
+        <div className="h-app">
           <ReaderSkeleton label="Loading the workspace" />
         </div>
       }

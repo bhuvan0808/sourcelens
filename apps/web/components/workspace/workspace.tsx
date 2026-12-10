@@ -1,36 +1,39 @@
 "use client";
 
-import type { DocumentDetail } from "@sourcelens/shared";
+import { type DocumentDetail, youtubeVideoId } from "@sourcelens/shared";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, BookOpenTextIcon, ListIcon, XIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  BookOpenTextIcon,
+  FileTextIcon,
+  MessageCircleIcon,
+  XIcon,
+} from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
 import { StatusLine } from "@/components/common/status-line";
-import { ConversationList } from "@/components/conversation/conversation-list";
 import { ConversationPanel } from "@/components/conversation/conversation-panel";
-import { HeaderSlot } from "@/components/shell/header-slot";
+import { ToolPanel } from "@/components/tools/tool-panel";
+import { useToolRuns } from "@/components/tools/use-tool-runs";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BriefPanel } from "@/components/workspace/brief-panel";
 import { hasSeenBrief, markBriefSeen } from "@/components/workspace/brief-seen";
-import { useFitsWidth, useMediaQuery, useOnline } from "@/components/workspace/browser-state";
-import { DocumentListBody, DocumentRail } from "@/components/workspace/document-rail";
+import { useMediaQuery, useOnline } from "@/components/workspace/browser-state";
+import { ChatHeader } from "@/components/workspace/chat-header";
+import { DocumentHeader } from "@/components/workspace/document-header";
+import { documentPhase, isChanging, isUuid } from "@/components/workspace/document-status";
 import {
-  coverageReport,
-  documentPhase,
-  isChanging,
-  isUuid,
-} from "@/components/workspace/document-status";
+  PANEL_TABS,
+  type PanelTab,
+  panelTabParam,
+  parsePanelTab,
+  TOOL_PANEL_TABS,
+  takePendingInstruction,
+} from "@/components/workspace/panel-tabs";
 import type { JumpRequest } from "@/components/workspace/reader/page-highlights";
 import { isTextField, ReaderSkeleton } from "@/components/workspace/reader/reader-bar";
 import { ReaderPane } from "@/components/workspace/reader/reader-pane";
@@ -42,7 +45,6 @@ import {
 } from "@/components/workspace/scope";
 import { ScopeSwitch } from "@/components/workspace/scope-switch";
 import { useWorkspaceParams } from "@/components/workspace/use-workspace-params";
-import { WorkspaceHeader } from "@/components/workspace/workspace-header";
 import {
   DocumentNotFound,
   FailedState,
@@ -54,6 +56,8 @@ import {
   StateFrame,
   UnfinishedState,
 } from "@/components/workspace/workspace-states";
+import { leadingTimestamp } from "@/components/workspace/youtube";
+import { YoutubePlayer } from "@/components/workspace/youtube-player";
 import { isApiError } from "@/lib/api/client";
 import { getDocument, listConversations, listDocuments } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -62,20 +66,13 @@ import type { AskSignal, JumpTarget } from "@/lib/jump";
 /** How often a document that is still changing (indexing, deleting, writing its brief) is read again. */
 const POLL_MS = 4_000;
 
-/** DESIGN.md section 4: the reader and the conversation are at least 420 and 360 px wide. */
-const READER_MIN_PX = 420;
-const CONVERSATION_MIN_PX = 360;
-/**
- * When the split is too narrow for both (768 to about 840 px, or the rail opened on a tablet),
- * shares that never conflict. At 1440 px with the rail open they come to about 420 and 360 px.
- */
-const READER_MIN_SHARE = "35%";
-const CONVERSATION_MIN_SHARE = "30%";
+/** The right panel: about 420 px by default, never narrower than 340 px or wider than 60 %. */
+const PANEL_DEFAULT_PX = 420;
+const PANEL_MIN_PX = 340;
+const PANEL_MAX_SHARE = "60%";
+const VIEWER_MIN_PX = 320;
 
-/** The 48 px site header and its 1 px rule; the workspace fills the rest of the viewport. */
-const FILL_HEIGHT = "h-[calc(100dvh-3rem-1px)]";
-
-type Tab = "reader" | "conversation";
+type MobileView = "document" | "panel";
 
 /** Why the reader closed the document it was showing. */
 interface ClosedNotice {
@@ -101,25 +98,26 @@ function closedText(notice: ClosedNotice): string {
 }
 
 /**
- * The workspace (IMPLEMENTATION 14.3, DESIGN.md sections 4 and 8): documents and conversations
- * on the left, the reader on the canvas well, the conversation on the right, reader and
- * conversation resizable 56 / 44. Below 768 px: Reader and Conversation tabs, documents in a
- * bottom sheet. URL state: `doc`, `c` and `scope` (use-workspace-params.ts).
+ * The workspace (DESIGN.md section 7). The app shell's sidebar lists documents and chats; here
+ * are two panes filling the height under the top bar: the document (its header, a YouTube player
+ * for videos, the PDF viewer) and, resizable at about 420 px, the right panel with Chat and the
+ * tools (Summary, Flashcards, Slides, Writer, Research). Below 1024 px a segmented control
+ * switches between Document and the panel. URL state: `doc`, `c`, `scope` and `tool`
+ * (use-workspace-params.ts).
  */
 export function Workspace() {
   const [params, setParams] = useWorkspaceParams();
   const queryClient = useQueryClient();
-  const isDesktop = useMediaQuery("(min-width: 48rem)");
-  const isWide = useMediaQuery("(min-width: 64rem)");
+  const isDesktop = useMediaQuery("(min-width: 64rem)");
   const online = useOnline();
   const rootRef = useRef<HTMLDivElement>(null);
   const briefToggleRef = useRef<HTMLButtonElement>(null);
-  const [splitBox, setSplitBox] = useState<HTMLDivElement | null>(null);
-  const roomy = useFitsWidth(splitBox, READER_MIN_PX + CONVERSATION_MIN_PX + 1) === true;
+  const runs = useToolRuns();
 
   const docId = params.doc && isUuid(params.doc) ? params.doc : null;
   const docInvalid = params.doc !== null && docId === null;
   const conversationId = params.c && isUuid(params.c) ? params.c : null;
+  const panelTab = parsePanelTab(params.tool);
 
   // ---------- Data ----------
 
@@ -175,6 +173,30 @@ export function Workspace() {
     [setParams],
   );
 
+  // ---------- Panel tab and the small-screen switch ----------
+
+  const setPanelTab = useCallback(
+    (tab: PanelTab) => void setParams({ tool: panelTabParam(tab) }, { history: "replace" }),
+    [setParams],
+  );
+  const [mobileView, setMobileView] = useState<MobileView>(() =>
+    params.tool !== null || params.doc === null ? "panel" : "document",
+  );
+
+  // An instruction typed on the home for Writer or Research: read once, then cleared.
+  const [pending, setPending] = useState<{ tool: "writer" | "research"; text: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    const handed = takePendingInstruction(
+      typeof window === "undefined" ? null : window.sessionStorage,
+    );
+    if (!handed) return;
+    setPending(handed);
+    setMobileView("panel");
+    void setParams({ tool: handed.tool }, { history: "replace" });
+  }, [setParams]);
+
   // ---------- Reader and panel state ----------
 
   const [jump, setJump] = useState<JumpRequest | null>(null);
@@ -184,15 +206,17 @@ export function Workspace() {
   }, [jump]);
   const nonce = useRef(0);
   const [briefOpen, setBriefOpen] = useState(false);
-  const [returnTo, setReturnTo] = useState<"brief" | "answer" | null>(null);
-  const [tab, setTab] = useState<Tab>("reader");
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [returnTo, setReturnTo] = useState<"brief" | "panel" | null>(null);
   const [askSignal, setAskSignal] = useState<AskSignal | null>(null);
   const askId = useRef(0);
-  const [railPreference, setRailPreference] = useState<boolean | null>(null);
-  const railCollapsed = railPreference ?? !(isWide ?? true);
   const [closed, setClosed] = useState<ClosedNotice | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // The YouTube player of the open video document: open or not, and where it starts.
+  const [video, setVideo] = useState<{ documentId: string; open: boolean; start: number | null }>({
+    documentId: "",
+    open: false,
+    start: null,
+  });
 
   // The open document's title, kept so a document that has gone can still be named.
   const liveTitle = detail?.title ?? summary?.title ?? null;
@@ -273,8 +297,7 @@ export function Workspace() {
   const openDocument = useCallback(
     (id: string) => {
       setClosed(null);
-      setDrawerOpen(false);
-      if (isDesktop === false) setTab("reader");
+      if (isDesktop === false) setMobileView("document");
       if (id === docId) return;
       setReturnTo(null);
       setBriefOpen(false);
@@ -300,11 +323,15 @@ export function Workspace() {
   }, [setParams]);
 
   const jumpTo = useCallback(
-    (target: JumpTarget, from: "answer" | "brief" | "reader") => {
+    (target: JumpTarget, from: "panel" | "brief" | "reader") => {
       nonce.current += 1;
       setJump({ target, nonce: nonce.current });
       setClosed(null);
       setBriefOpen(false);
+      // A cited line of a video transcript that begins with "[1:05]" opens the player there.
+      const kind = allDocuments?.find((doc) => doc.id === target.documentId)?.sourceKind;
+      const start = kind === "youtube" && target.quote ? leadingTimestamp(target.quote) : null;
+      if (start !== null) setVideo({ documentId: target.documentId, open: true, start });
       if (target.documentId !== docId) {
         // Following a source into another document keeps the conversation's scope as it was.
         void setParams(
@@ -316,17 +343,17 @@ export function Workspace() {
       }
       if (from === "brief") {
         setReturnTo("brief");
-      } else if (from === "answer" && isDesktop === false) {
-        setTab("reader");
-        setReturnTo("answer");
+      } else if (from === "panel" && isDesktop === false) {
+        setMobileView("document");
+        setReturnTo("panel");
       } else {
         setReturnTo(null);
       }
     },
-    [docId, isDesktop, params.scope, setParams],
+    [allDocuments, docId, isDesktop, params.scope, setParams],
   );
 
-  const onAnswerJump = useCallback((target: JumpTarget) => jumpTo(target, "answer"), [jumpTo]);
+  const onPanelJump = useCallback((target: JumpTarget) => jumpTo(target, "panel"), [jumpTo]);
   const onBriefJump = useCallback((target: JumpTarget) => jumpTo(target, "brief"), [jumpTo]);
   /** A page named in a flag ("See p. 9"): the reader goes there, with nothing highlighted. */
   const openPage = useCallback(
@@ -362,23 +389,23 @@ export function Workspace() {
     (question: string) => {
       askId.current += 1;
       setAskSignal({ id: askId.current, question });
+      setPanelTab("chat");
       // A suggested question is about the open document. Asked in a wider scope it would search
       // other documents too: ask it about this document, in a new conversation.
       if (docId && scopeKind !== "document") {
         void setParams({ scope: null, c: null }, { history: "push" });
       }
-      if (isDesktop === false) setTab("conversation");
+      if (isDesktop === false) setMobileView("panel");
     },
-    [docId, scopeKind, isDesktop, setParams],
+    [docId, scopeKind, isDesktop, setParams, setPanelTab],
   );
 
   const selectConversation = useCallback(
     (id: string | null) => {
-      setDrawerOpen(false);
-      if (isDesktop === false) setTab("conversation");
+      if (isDesktop === false) setMobileView("panel");
       const found = id ? conversations?.find((item) => item.id === id) : undefined;
       if (!found) {
-        void setParams({ c: id }, { history: "push" });
+        void setParams({ c: id, tool: null }, { history: "push" });
         return;
       }
       // Follow-up questions search what the conversation searched when it began.
@@ -386,7 +413,7 @@ export function Workspace() {
       const only = ids.length === 1 ? ids[0] : undefined;
       const openDoc = docId ?? only ?? null;
       const scope = ids.length === 0 ? "all" : only && only === openDoc ? null : ids.join(",");
-      void setParams({ c: id, scope, doc: openDoc }, { history: "push" });
+      void setParams({ c: id, scope, doc: openDoc, tool: null }, { history: "push" });
     },
     [conversations, docId, isDesktop, setParams],
   );
@@ -396,8 +423,8 @@ export function Workspace() {
     [setParams],
   );
 
-  // Esc clears the pinned highlight (DESIGN.md "Citation numeral"): from inside the workspace,
-  // its header line or with nothing focused, never while typing and never inside a popup.
+  // Esc clears the pinned highlight: from inside the workspace or with nothing focused, never
+  // while typing and never inside a popup.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || isTextField(event.target)) return;
@@ -405,9 +432,7 @@ export function Workspace() {
       const target = event.target;
       const inside =
         target === document.body ||
-        (target instanceof Element &&
-          ((rootRef.current?.contains(target) ?? false) ||
-            target.closest("[data-slot='header-slot']") !== null));
+        (target instanceof Element && (rootRef.current?.contains(target) ?? false));
       if (!inside) return;
       event.preventDefault();
       setJump(null);
@@ -437,7 +462,12 @@ export function Workspace() {
       : null;
   const headerVersion = onScreen ?? active ?? detail?.pendingVersion ?? null;
   const stale = onScreen !== null && active !== null && onScreen.id !== active.id;
-  const coverage = coverageReport((onScreen ?? active)?.coverage ?? null);
+  const panelLabel = PANEL_TABS.find((tab) => tab.value === panelTab)?.label ?? "Chat";
+
+  const videoId =
+    detail?.sourceKind === "youtube" && detail.sourceUrl ? youtubeVideoId(detail.sourceUrl) : null;
+  const videoState =
+    video.documentId === docId ? video : { documentId: docId ?? "", open: false, start: null };
 
   const scopeSwitch = (
     <ScopeSwitch selection={selection} docId={docId} documents={documents} onChange={setScope} />
@@ -453,7 +483,7 @@ export function Workspace() {
         setBriefOpen((open) => !open);
         setReturnTo(null);
       }}
-      className="aria-pressed:bg-accent"
+      className="aria-pressed:bg-primary-soft"
     >
       <BookOpenTextIcon aria-hidden="true" />
       Brief
@@ -462,17 +492,17 @@ export function Workspace() {
 
   const toolbarStart = (
     <>
-      {isDesktop === false && returnTo === "answer" && (
+      {isDesktop === false && returnTo === "panel" && (
         <Button
           variant="ghost"
           size="sm"
           onClick={() => {
-            setTab("conversation");
+            setMobileView("panel");
             setReturnTo(null);
           }}
         >
           <ArrowLeftIcon aria-hidden="true" />
-          Back to answer
+          {`Back to ${panelLabel.toLowerCase()}`}
         </Button>
       )}
       {returnTo === "brief" && (
@@ -488,7 +518,6 @@ export function Workspace() {
           Back to brief
         </Button>
       )}
-      {isDesktop === false && returnTo === null && briefToggle}
       {pinnedHere && (
         <Button variant="ghost" size="sm" onClick={clearPin}>
           <XIcon aria-hidden="true" />
@@ -511,13 +540,9 @@ export function Workspace() {
       return (
         <NoDocumentOpen
           notice={closedNotice}
-          action={
-            isDesktop === false ? (
-              <Button variant="outline" onClick={() => setDrawerOpen(true)}>
-                Choose a document
-              </Button>
-            ) : undefined
-          }
+          documents={documents}
+          onOpen={openDocument}
+          toolHint={panelTab === "writer" || panelTab === "research" ? panelLabel : null}
         />
       );
     }
@@ -566,27 +591,6 @@ export function Workspace() {
     }
   };
 
-  const conversationPanel = (
-    <ConversationPanel
-      documentIds={scopeIds}
-      conversationId={conversationId}
-      onConversationChange={onConversationChange}
-      onJump={onAnswerJump}
-      activeJumpKey={jump?.target.key ?? null}
-      askSignal={askSignal}
-      className="min-h-0 flex-1"
-    />
-  );
-
-  const conversationList = (
-    <ConversationList
-      documentIds={scopeIds}
-      activeId={conversationId}
-      onSelect={selectConversation}
-      className="min-h-0 flex-1"
-    />
-  );
-
   const heading = <h1 className="sr-only">{title ? `Workspace: ${title}` : "Workspace"}</h1>;
   const live = (
     <p role="status" className="sr-only">
@@ -609,133 +613,166 @@ export function Workspace() {
   // The layout depends on the viewport, which the server cannot know: wait one render.
   if (isDesktop === null) {
     return (
-      <div className={`flex ${FILL_HEIGHT} min-h-0 flex-col`}>
+      <div className="flex h-app min-h-0 flex-col">
         {heading}
         <ReaderSkeleton label="Loading the workspace" />
       </div>
     );
   }
 
-  const header = (
-    <HeaderSlot>
-      <WorkspaceHeader
-        title={title}
-        version={headerVersion}
-        stale={stale}
-        coverage={coverage}
-        actions={
-          isDesktop ? (
-            <>
-              {scopeSwitch}
-              {briefToggle}
-            </>
-          ) : undefined
-        }
-      />
-    </HeaderSlot>
+  const viewerPane = (
+    <section aria-label="Document" className="flex h-full min-h-0 flex-col bg-card">
+      {detail ? (
+        <DocumentHeader
+          document={detail}
+          version={headerVersion}
+          stale={stale}
+          onOpenPage={(page) => {
+            const versionId = onScreen?.id ?? active?.id;
+            if (versionId) openPage(versionId, page, "reader");
+          }}
+          actions={briefToggle}
+        />
+      ) : null}
+      {videoId && detail ? (
+        <YoutubePlayer
+          videoId={videoId}
+          title={detail.title}
+          open={videoState.open}
+          start={videoState.start}
+          onOpenChange={(open) =>
+            setVideo({ documentId: detail.id, open, start: videoState.start })
+          }
+        />
+      ) : null}
+      <div className="relative min-h-0 flex-1">{reader()}</div>
+    </section>
+  );
+
+  const toolProps = {
+    document: detail ?? null,
+    documentPending: docId !== null && !detail && !detailQuery.isError,
+    documents,
+    runs,
+    activeJumpKey: jump?.target.key ?? null,
+    onJump: onPanelJump,
+  };
+
+  const panelPane = (
+    <section
+      aria-label="Chat and tools"
+      className="@container/panel flex h-full min-h-0 flex-col bg-background"
+    >
+      <Tabs
+        value={panelTab}
+        onValueChange={(value: PanelTab) => setPanelTab(value)}
+        className="min-h-0 flex-1 gap-0"
+      >
+        <div className="shrink-0 border-b border-border px-2 py-2">
+          <TabsList variant="pills" aria-label="Chat and tools" className="w-full justify-start">
+            {PANEL_TABS.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value} className="h-8 px-2.5 type-ui-sm">
+                <tab.icon aria-hidden="true" />
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value="chat" keepMounted className="flex min-h-0 flex-col">
+          <ChatHeader
+            conversations={conversations}
+            scopeIds={scopeIds}
+            activeId={conversationId}
+            onSelect={selectConversation}
+          />
+          <ConversationPanel
+            documentIds={scopeIds}
+            conversationId={conversationId}
+            onConversationChange={onConversationChange}
+            onJump={onPanelJump}
+            activeJumpKey={jump?.target.key ?? null}
+            askSignal={askSignal}
+            scopeControl={scopeSwitch}
+            className="min-h-0 flex-1"
+          />
+        </TabsContent>
+        {TOOL_PANEL_TABS.map((tab) => (
+          <TabsContent
+            key={tab.value}
+            value={tab.value}
+            keepMounted
+            className="flex min-h-0 flex-col"
+          >
+            <ToolPanel
+              kind={tab.value}
+              icon={tab.icon}
+              label={tab.label}
+              initialInstruction={pending?.tool === tab.value ? pending.text : null}
+              {...toolProps}
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </section>
   );
 
   if (!isDesktop) {
     return (
-      <div ref={rootRef} className={`flex ${FILL_HEIGHT} min-h-0 flex-col`}>
+      <div ref={rootRef} className="flex h-app min-h-0 flex-col">
         {heading}
-        {header}
         {live}
         {!online && <OfflineBar />}
         <Tabs
-          value={tab}
-          onValueChange={(value: Tab) => {
-            setTab(value);
+          value={mobileView}
+          onValueChange={(value: MobileView) => {
+            setMobileView(value);
             setReturnTo(null);
           }}
           className="min-h-0 flex-1 gap-0"
         >
-          <div className="flex shrink-0 items-end gap-2 border-b border-rule px-4">
-            <TabsList
-              variant="line"
-              className="group-data-horizontal/tabs:w-auto group-data-horizontal/tabs:border-b-0"
-            >
-              <TabsTrigger value="reader">Reader</TabsTrigger>
-              <TabsTrigger value="conversation">Conversation</TabsTrigger>
+          <div className="shrink-0 border-b border-border px-3 py-2">
+            <TabsList variant="segmented" className="w-full">
+              <TabsTrigger value="document">
+                <FileTextIcon aria-hidden="true" />
+                Document
+              </TabsTrigger>
+              <TabsTrigger value="panel">
+                <MessageCircleIcon aria-hidden="true" />
+                Chat and tools
+              </TabsTrigger>
             </TabsList>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto self-center"
-              onClick={() => setDrawerOpen(true)}
-            >
-              <ListIcon aria-hidden="true" />
-              Documents
-            </Button>
           </div>
-          <TabsContent value="reader" keepMounted className="min-h-0 bg-canvas">
-            {reader()}
+          <TabsContent value="document" keepMounted className="flex min-h-0 flex-col">
+            {viewerPane}
           </TabsContent>
-          <TabsContent value="conversation" keepMounted className="flex min-h-0 flex-col">
-            <div className="shrink-0 border-b border-rule px-4 py-2">{scopeSwitch}</div>
-            {conversationPanel}
+          <TabsContent value="panel" keepMounted className="flex min-h-0 flex-col">
+            {panelPane}
           </TabsContent>
         </Tabs>
-        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-          <SheetContent side="bottom">
-            <SheetHeader>
-              <SheetTitle>Documents</SheetTitle>
-              <SheetDescription>Choose a document to read, or a conversation.</SheetDescription>
-            </SheetHeader>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-              <DocumentListBody
-                documents={documents}
-                error={documentsQuery.error}
-                onRetry={() => void documentsQuery.refetch()}
-                selectedId={docId}
-                onSelect={openDocument}
-              />
-              <div className="border-t border-rule">{conversationList}</div>
-            </div>
-          </SheetContent>
-        </Sheet>
       </div>
     );
   }
 
   return (
-    <div ref={rootRef} className={`flex ${FILL_HEIGHT} min-h-0 flex-col`}>
+    <div ref={rootRef} className="flex h-app min-h-0 flex-col">
       {heading}
-      {header}
       {live}
       {!online && <OfflineBar />}
-      <div className="flex min-h-0 flex-1">
-        <DocumentRail
-          documents={documents}
-          error={documentsQuery.error}
-          onRetry={() => void documentsQuery.refetch()}
-          selectedId={docId}
-          onSelect={openDocument}
-          collapsed={railCollapsed}
-          onCollapsedChange={setRailPreference}
-          conversations={conversationList}
-        />
-        <div ref={setSplitBox} className="min-w-0 flex-1">
-          <ResizablePanelGroup orientation="horizontal">
-            <ResizablePanel
-              id="reader"
-              defaultSize="56%"
-              minSize={roomy ? READER_MIN_PX : READER_MIN_SHARE}
-            >
-              <section aria-label="Reader" className="h-full min-h-0 bg-canvas">
-                {reader()}
-              </section>
-            </ResizablePanel>
-            <ResizableHandle withHandle aria-label="Resize the reader and the conversation" />
-            <ResizablePanel
-              id="conversation"
-              defaultSize="44%"
-              minSize={roomy ? CONVERSATION_MIN_PX : CONVERSATION_MIN_SHARE}
-            >
-              <div className="flex h-full min-h-0 flex-col">{conversationPanel}</div>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        </div>
+      <div className="min-h-0 min-w-0 flex-1">
+        <ResizablePanelGroup orientation="horizontal">
+          <ResizablePanel id="viewer" minSize={VIEWER_MIN_PX}>
+            {viewerPane}
+          </ResizablePanel>
+          <ResizableHandle withHandle aria-label="Resize the document and the panel" />
+          <ResizablePanel
+            id="panel"
+            defaultSize={PANEL_DEFAULT_PX}
+            minSize={PANEL_MIN_PX}
+            maxSize={PANEL_MAX_SHARE}
+          >
+            {panelPane}
+          </ResizablePanel>
+        </ResizablePanelGroup>
       </div>
     </div>
   );

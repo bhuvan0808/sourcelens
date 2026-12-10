@@ -28,11 +28,12 @@ export const HighlightContext = createContext<HighlightState>({
 });
 
 /**
- * The pinned citation on one page (DESIGN.md "Highlight on the page" and 7.2): the highlighter
- * (`--mark`, multiplied) over each cited line, a 2 px indigo rule down the left edge of the block
- * and an indigo flag carrying the citation number. The rule and flag make it visible to someone
- * who cannot see the tint. Rects are percentages of the page at scale 1, top-left origin, the
- * same box Lector's <Page> lays out, so they line up at every zoom.
+ * The pinned citation on one page (DESIGN.md section 11): the coral highlighter (`mark`) over each
+ * cited line, a 2 px coral rule down the left edge of the block and a coral chip carrying the
+ * citation number in night text. The rule and chip make it visible to someone who cannot see the
+ * tint. Rects are percentages of the page at scale 1, top-left origin, the same box Lector's
+ * <Page> lays out, so they line up at every zoom. The lines fade in, one after another; nothing
+ * animates a clip-path or a blend mode (DESIGN.md section 9).
  */
 export function PageHighlights() {
   const pageNumber = usePDFPageNumber();
@@ -110,17 +111,17 @@ function HighlightBlock({
             width: `${rect.w}%`,
             height: `${rect.h}%`,
           }}
-          initial={instant ? false : { clipPath: "inset(0 100% 0 0)" }}
-          animate={shown ? { clipPath: "inset(0 0% 0 0)" } : undefined}
+          initial={instant ? false : { opacity: 0 }}
+          animate={shown ? { opacity: 1 } : undefined}
           transition={{
-            duration: DURATION.sweep,
+            duration: DURATION.small,
             ease: EASE,
             delay: (lineOffset + index) * DURATION.stagger,
           }}
         />
       ))}
       <motion.div
-        className="absolute bg-indigo"
+        className="absolute bg-citation"
         style={{
           left: `calc(${left}% - ${px(6)})`,
           top: `${top}%`,
@@ -142,7 +143,7 @@ function HighlightBlock({
           }}
         >
           <motion.span
-            className="block bg-primary px-1 type-meta text-primary-foreground"
+            className="block rounded-full bg-citation px-1.5 type-meta font-semibold text-citation-foreground"
             initial={instant ? false : { opacity: 0 }}
             animate={shown ? { opacity: 1 } : undefined}
             transition={{ duration: DURATION.small, ease: EASE }}

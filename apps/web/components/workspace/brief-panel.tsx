@@ -1,15 +1,10 @@
 "use client";
 
-import type {
-  Brief,
-  BriefFlag,
-  Citation,
-  CitedStatement,
-  DocumentDetail,
-} from "@sourcelens/shared";
+import type { Brief, BriefFlag, CitedStatement, DocumentDetail } from "@sourcelens/shared";
 import { ClockIcon, XIcon } from "lucide-react";
 import { useId } from "react";
 
+import { CitationNumeral } from "@/components/answer/citation-numeral";
 import { provenanceText } from "@/components/answer/copy";
 import { MonoMeta } from "@/components/common/mono-meta";
 import { StatusLine } from "@/components/common/status-line";
@@ -61,9 +56,9 @@ export function BriefPanel({
     <section
       aria-labelledby={headingId}
       hidden={hidden}
-      className="absolute inset-0 z-10 flex flex-col bg-background"
+      className="absolute inset-0 z-10 flex flex-col bg-card"
     >
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-rule pr-2 pl-4">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border pr-2 pl-4">
         <p className="type-label text-muted-foreground">Document brief</p>
         <Button variant="ghost" size="sm" onClick={onClose}>
           <XIcon aria-hidden="true" />
@@ -287,9 +282,10 @@ function Statement({
       {statement.citations.map((citation) => {
         const key = briefJumpKey(statementIndex, citation.n);
         return (
-          <BriefNumeral
+          <CitationNumeral
             key={key}
             citation={citation}
+            messageId="brief"
             jumpKey={key}
             active={activeJumpKey === key}
             onJump={onJump}
@@ -298,50 +294,5 @@ function Statement({
       })}
       {trailingSpace ? " " : null}
     </>
-  );
-}
-
-/**
- * DESIGN.md "Citation numeral": a superscript indigo numeral that is a real button, named
- * "Source 2: Supplier Agreement, page 14", with a hit area of about 24 by 24 px.
- */
-function BriefNumeral({
-  citation,
-  jumpKey,
-  active,
-  onJump,
-}: {
-  citation: Citation;
-  jumpKey: string;
-  active: boolean;
-  onJump: (target: JumpTarget) => void;
-}) {
-  if (citation.stale) {
-    return (
-      <span className="px-0.5 type-cite text-muted-foreground">
-        <span aria-hidden="true">{citation.n}</span>
-        <span className="sr-only">{`Source ${citation.n}, no longer current`}</span>
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      data-active={active ? "" : undefined}
-      aria-current={active ? "true" : undefined}
-      aria-label={`Source ${citation.n}: ${citation.documentTitle}, page ${citation.page}`}
-      onClick={() =>
-        onJump({
-          documentId: citation.documentId,
-          versionId: citation.versionId,
-          page: citation.page,
-          rects: citation.rects,
-          key: jumpKey,
-        })
-      }
-      className="relative inline-block cursor-pointer px-0.5 type-cite text-primary after:absolute after:-inset-x-1.5 after:-inset-y-2 after:content-[''] hover:bg-accent focus-visible:bg-accent data-active:bg-accent"
-    >
-      {citation.n}
-    </button>
   );
 }

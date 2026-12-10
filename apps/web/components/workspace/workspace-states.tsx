@@ -1,7 +1,7 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
-import type { DocumentDetail, VersionSummary } from "@sourcelens/shared";
+import type { DocumentDetail, DocumentSummary, VersionSummary } from "@sourcelens/shared";
 import { PLAN_LIMITS } from "@sourcelens/shared";
 import { cn } from "cn";
 import {
@@ -9,6 +9,7 @@ import {
   CircleDotIcon,
   CircleIcon,
   ClockIcon,
+  FileTextIcon,
   LogInIcon,
   TriangleAlertIcon,
   WifiOffIcon,
@@ -20,6 +21,7 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { MonoMeta } from "@/components/common/mono-meta";
 import { StatusLine } from "@/components/common/status-line";
+import { SourceIcon } from "@/components/shell/source-icon";
 import { Button } from "@/components/ui/button";
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { useDocumentVisible } from "@/components/workspace/browser-state";
@@ -59,7 +61,7 @@ export function SessionExpired({ className }: { className?: string }) {
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-start gap-2 border-l-2 border-danger py-1 pl-4",
+        "flex flex-col items-start gap-2 rounded-2xl border border-status-border bg-status-error-soft p-4",
         className,
       )}
     >
@@ -87,7 +89,7 @@ export function SessionExpired({ className }: { className?: string }) {
 /** Shown while the browser reports no connection. */
 export function OfflineBar() {
   return (
-    <div role="status" className="border-b border-rule bg-background px-4 py-2">
+    <div role="status" className="border-b border-border bg-background px-4 py-2">
       <StatusLine tone="caution" icon={WifiOffIcon}>
         You are offline. The open document stays readable; asking and loading other documents need a
         connection and will work again when you reconnect.
@@ -116,14 +118,70 @@ export function NoDocuments() {
   );
 }
 
-/** Documents exist, but none is open in the reader. */
-export function NoDocumentOpen({ notice, action }: { notice?: ReactNode; action?: ReactNode }) {
+/** How many documents the "no document open" state offers to open. */
+const PICK_LIMIT = 6;
+
+/**
+ * Documents exist, but none is open: the most recent ready ones to open with one click, and the
+ * library for the rest. With Writer or Research open, says that they work without one.
+ */
+export function NoDocumentOpen({
+  notice,
+  documents,
+  onOpen,
+  toolHint,
+}: {
+  notice?: ReactNode;
+  documents?: readonly DocumentSummary[];
+  onOpen?: (id: string) => void;
+  /** "Writer" or "Research" when that tool is open: it works across every document. */
+  toolHint?: string | null;
+}) {
+  const recent = (documents ?? [])
+    .filter((doc) => doc.status === "active" && doc.activeVersion !== null)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .slice(0, PICK_LIMIT);
   return (
     <StateFrame>
       {notice}
-      <EmptyState className="py-0" label="No document open" action={action}>
-        Choose a document to read it here. Questions can still search all your documents at once.
-      </EmptyState>
+      <div className="flex flex-col items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-link"
+        >
+          <FileTextIcon className="size-5" />
+        </span>
+        <h2 className="type-title text-foreground">No document open</h2>
+        <p className="max-w-measure type-ui text-foreground-soft">
+          {toolHint
+            ? `${toolHint} works across all your documents without one open. Open a document to read along and check each citation on its page.`
+            : "Open a document to read it here and to ask about it. Chat can also search all your documents at once."}
+        </p>
+      </div>
+      {recent.length > 0 && onOpen ? (
+        <ul aria-label="Recent documents" className="flex flex-col gap-2">
+          {recent.map((doc) => (
+            <li key={doc.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(doc.id)}
+                className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5 text-left hover:border-border-strong hover:bg-hover"
+              >
+                <SourceIcon
+                  kind={doc.sourceKind}
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+                <span className="min-w-0 flex-1 truncate type-ui text-foreground">{doc.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div>
+        <Button variant="outline" nativeButton={false} render={<Link href="/library" />}>
+          Go to your library
+        </Button>
+      </div>
     </StateFrame>
   );
 }
@@ -134,7 +192,7 @@ export function DocumentNotFound({ onClose }: { onClose: () => void }) {
     <StateFrame>
       <div
         role="alert"
-        className="flex flex-col items-start gap-2 border-l-2 border-caution py-1 pl-4"
+        className="flex flex-col items-start gap-2 rounded-2xl border border-status-border bg-status-warning-soft p-4"
       >
         <p className="flex items-center gap-2 type-ui font-medium text-foreground">
           <TriangleAlertIcon aria-hidden="true" className="size-4 shrink-0 text-caution" />
@@ -193,7 +251,7 @@ export function IndexingState({
             : "The file is still uploading from the tab that added it. Indexing starts when it arrives."}
         </StatusLine>
       ) : (
-        <div aria-live="polite" className="border-l border-rule pl-4">
+        <div aria-live="polite" className="rounded-2xl border border-border bg-background p-4">
           <Trace>
             {steps.map((step) => {
               const status = step.status === "done" ? undefined : step.status;
@@ -269,7 +327,7 @@ export function FailedState({
       </header>
       <div
         role="alert"
-        className="flex flex-col items-start gap-2 border-l-2 border-danger py-1 pl-4"
+        className="flex flex-col items-start gap-2 rounded-2xl border border-status-border bg-status-error-soft p-4"
       >
         <p className="type-ui text-foreground">
           {failureMessage(version.errorCode, plan, version.pageCount)}
