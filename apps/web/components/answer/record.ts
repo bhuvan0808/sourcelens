@@ -36,7 +36,8 @@ export function recordText(record: AnswerRecord, durationMs: number | null): str
     `${pluralize(record.statements, "statement")} checked against ${pluralize(record.passages, "passage")}`,
     `${formatCount(record.removed)} removed`,
   ];
-  if (durationMs !== null) parts.push(formatDuration(durationMs));
+  // A no-break space keeps "3.6 s" on one line when the record line wraps.
+  if (durationMs !== null) parts.push(formatDuration(durationMs).replaceAll(" ", "\u00a0"));
   return parts.join(" · ");
 }
 
