@@ -30,13 +30,24 @@ const COUNT_FIELDS = [
 export function toReceiptCounts(raw: unknown): ReceiptCounts | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
   const stored = raw as Record<string, unknown>;
-  const counts: Record<string, number> = {};
+  const counts: Record<string, unknown> = {};
   for (const [field, alias] of COUNT_FIELDS) {
     const value = stored[field] ?? stored[alias] ?? 0;
     const n = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
     if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) return null;
     counts[field] = n;
   }
+  // The companies that received excerpts (DECISIONS.md 8.11), read from model_usage by the purge.
+  // A purge that called no model records none. A malformed list makes the counts unknown.
+  const recipients = ReceiptCounts.shape.recipients.safeParse(stored.recipients ?? []);
+  if (!recipients.success) return null;
+  const seen = new Set<string>();
+  counts.recipients = recipients.data.filter((r) => {
+    const key = `${r.provider}\u0000${r.upstream ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   return ReceiptCounts.parse(counts);
 }
 

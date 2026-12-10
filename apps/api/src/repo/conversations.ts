@@ -17,6 +17,9 @@ const MESSAGE_COLUMNS = "id, conversation_id, question, status, answer, abstenti
 /** Newest conversations returned by the list. Older ones stay reachable by id. */
 export const CONVERSATION_LIST_LIMIT = 500;
 
+/** Newest turns returned with a conversation, oldest of them first. */
+export const CONVERSATION_TURN_LIMIT = 500;
+
 /** Ids per `in (...)` filter, so request URLs stay short. */
 const ID_BATCH = 100;
 
@@ -49,15 +52,18 @@ export async function getConversationDetail(
   if (error) throw error;
   if (!conversation) return null;
 
+  // Newest first with an explicit limit, then reversed: a very long conversation loses its oldest
+  // turns, never its newest (PostgREST would otherwise cut silently at max_rows).
   const { data: messages, error: messagesError } = await db
     .from("messages")
     .select(MESSAGE_COLUMNS)
     .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(CONVERSATION_TURN_LIMIT);
   if (messagesError) throw messagesError;
 
-  const turns: ParsedTurn[] = (messages ?? []).map(parseTurn);
+  const turns: ParsedTurn[] = (messages ?? []).reverse().map(parseTurn);
   for (const turn of turns) {
     if (turn.status === "failed" && turn.invalid) {
       log.warn("saved_turn_invalid", { conversationId, messageId: turn.row.id });

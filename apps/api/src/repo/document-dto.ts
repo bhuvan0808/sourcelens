@@ -10,8 +10,7 @@ import {
   DocumentStatus,
   type DocumentSummary,
   IngestProgress,
-  ModelProvider,
-  type ModelRef,
+  Provenance,
   VersionStatus,
   type VersionSummary,
 } from "@sourcelens/shared";
@@ -88,6 +87,46 @@ function validItems<T extends z.ZodType>(schema: T, value: unknown): z.output<T>
   return out;
 }
 
+function asObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Stored progress to IngestProgress (9.3). A row written before the wait fields existed, or by a
+ * step that is not waiting, has no waitingUntil or waitReason: both read as null. A Postgres-style
+ * timestamp is normalised to the "Z" form.
+ */
+export function toIngestProgress(value: unknown): IngestProgress | null {
+  const stored = asObject(value);
+  if (!stored) return null;
+  const until = stored.waitingUntil;
+  let waitingUntil: unknown = until ?? null;
+  if (typeof until === "string" && !Number.isNaN(Date.parse(until))) {
+    waitingUntil = isoTimestamp(until);
+  }
+  return parseOrNull(IngestProgress, {
+    ...stored,
+    waitingUntil,
+    waitReason: stored.waitReason ?? null,
+  });
+}
+
+/**
+ * Stored coverage to Coverage (9.3). keywordOnlyPassages is added by the embed step, so before it
+ * runs it reads as 0. instructionPages has no default: a report without it (never checked for
+ * instructions to an AI) is not shown as clean, it is not shown at all (null).
+ */
+export function toCoverage(value: unknown): Coverage | null {
+  const stored = asObject(value);
+  if (!stored) return null;
+  return parseOrNull(Coverage, {
+    ...stored,
+    keywordOnlyPassages: stored.keywordOnlyPassages ?? 0,
+  });
+}
+
 export function toVersionSummary(row: VersionRow): VersionSummary {
   return {
     id: row.id,
@@ -98,8 +137,8 @@ export function toVersionSummary(row: VersionRow): VersionSummary {
     pageCount: row.page_count ?? null,
     createdAt: isoTimestamp(row.created_at),
     publishedAt: row.published_at ? isoTimestamp(row.published_at) : null,
-    progress: parseOrNull(IngestProgress, row.progress),
-    coverage: parseOrNull(Coverage, row.coverage),
+    progress: toIngestProgress(row.progress),
+    coverage: toCoverage(row.coverage),
     errorCode: row.error_code ?? null,
   };
 }
@@ -148,18 +187,19 @@ export function toDocumentSummary(
   };
 }
 
-function toModelRef(provider: string | null, model: string | null): ModelRef | null {
-  const parsed = ModelProvider.safeParse(provider);
-  if (!parsed.success || !model) return null;
-  return { provider: parsed.data, model };
-}
-
 const BriefStatus = z.enum(["pending", "ready", "failed", "skipped"]);
+
+/** No citation, no sentence (invariant 7): a brief statement without a citation is not shown. */
+function cited(statements: CitedStatement[]): CitedStatement[] {
+  return statements.filter((s) => s.citations.length > 0);
+}
 
 /**
  * document_briefs row to the shared Brief. `content` holds the Brief fields by their shared
- * names (summary, keyFacts, suggestedQuestions, flags); entries that do not match the shared
- * schemas are dropped rather than shown. Provider and model become the provenance.
+ * names (summary, keyFacts, suggestedQuestions, flags, provenance); entries that do not match the
+ * shared schemas are dropped rather than shown. The provenance names both the writer and the
+ * judge (9.3), so it comes from `content.provenance`; the row's provider and model columns name
+ * only the writer and are not enough to fill it, so without it the provenance is null.
  */
 export function toBrief(row: BriefRow | null): Brief | null {
   if (!row) return null;
@@ -169,11 +209,11 @@ export function toBrief(row: BriefRow | null): Brief | null {
       : {};
   return {
     status: BriefStatus.parse(row.status),
-    summary: validItems(CitedStatement, content.summary),
-    keyFacts: validItems(CitedStatement, content.keyFacts),
+    summary: cited(validItems(CitedStatement, content.summary)),
+    keyFacts: cited(validItems(CitedStatement, content.keyFacts)),
     suggestedQuestions: validItems(z.string().min(1), content.suggestedQuestions),
     flags: validItems(BriefFlag, content.flags),
-    provenance: toModelRef(row.provider, row.model),
+    provenance: parseOrNull(Provenance, content.provenance),
   };
 }
 

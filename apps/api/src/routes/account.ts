@@ -21,7 +21,7 @@ accountRouter.delete("/account", async (req, res) => {
 
   const session = await checkSession(token, userId);
   if (session === "unavailable") {
-    throw new HttpError("internal", "We could not confirm your session. Try again in a moment.", {
+    throw new HttpError("internal", "Your session could not be confirmed. Try again in a moment.", {
       retryable: true,
     });
   }

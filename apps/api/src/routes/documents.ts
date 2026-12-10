@@ -14,6 +14,8 @@ import { parseWith, uuidParam } from "../http/validate.js";
 import { enqueueJob, kickRunner } from "../jobs/queue.js";
 import { HttpError, notFound } from "../lib/errors.js";
 import { log } from "../lib/log.js";
+import { revokeDocumentFiles } from "../lifecycle/purge.js";
+import { budgetGuard } from "../llm/budget.js";
 import { type StoredVersionRow, toVersionSummary } from "../repo/document-dto.js";
 import {
   cleanFileName,
@@ -24,6 +26,7 @@ import {
   getDocument,
   getDocumentDetail,
   listDocuments,
+  reopenBrief,
   startDocumentDeletion,
 } from "../repo/documents.js";
 import { getOwnerUsage, planFor, uploadsPaused } from "../repo/quota.js";
@@ -37,7 +40,7 @@ import {
   inspectStoredPdf,
   isInFlight,
   isPending,
-  listStoredVersions,
+  listVersionsOf,
   markVersionFailed,
   markVersionQueued,
   removeStoredObjects,
@@ -59,8 +62,15 @@ function send<T extends z.ZodType>(res: Response, status: number, schema: T, bod
   res.status(status).json(schema.parse(body));
 }
 
-function megabytes(bytes: number): string {
-  return `${Math.round(bytes / (1024 * 1024))} MB`;
+const MIB = 1024 * 1024;
+
+/**
+ * A plan size for messages. Limits are set in MiB or in decimal megabytes (DECISIONS.md 7.4 uses
+ * both), so either kind reads as a whole number of MB: 20 MiB and 20,000,000 bytes are "20 MB".
+ */
+export function megabytes(bytes: number): string {
+  const value = bytes % MIB === 0 ? bytes / MIB : bytes / 1_000_000;
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} MB`;
 }
 
 /** Project-wide guard: uploads pause for everyone when shared storage is nearly full. */
@@ -135,7 +145,22 @@ async function signedUploadOrUndo(
 }
 
 const alreadyHandled = () =>
-  new HttpError("conflict", "This upload has already been confirmed or cancelled.");
+  new HttpError("conflict", "This upload was already confirmed, rejected or cancelled.");
+
+/**
+ * Removes a version's file once its row is gone or failed. A failure is logged, not raised: the
+ * document purge lists and empties the whole folder, so the file cannot outlive the document.
+ */
+async function removeFileQuietly(ownerId: string, versionId: string, path: string) {
+  try {
+    await removeStoredObjects(ownerId, [path]);
+  } catch (err) {
+    log.warn("version_file_remove_failed", {
+      versionId,
+      errorName: err instanceof Error ? err.name : "unknown",
+    });
+  }
+}
 
 /** Marks the upload failed, removes its file and answers with `error`. */
 async function rejectUpload(
@@ -145,15 +170,7 @@ async function rejectUpload(
   error: HttpError,
 ): Promise<never> {
   await markVersionFailed(caller.userId, version.id, errorCode);
-  try {
-    await removeStoredObjects(caller.userId, [version.object_path]);
-  } catch (err) {
-    // The document purge lists and empties the whole folder, so the file cannot outlive it.
-    log.warn("upload_file_remove_failed", {
-      versionId: version.id,
-      errorName: err instanceof Error ? err.name : "unknown",
-    });
-  }
+  await removeFileQuietly(caller.userId, version.id, version.object_path);
   log.info("upload_rejected", { versionId: version.id, errorCode });
   throw error;
 }
@@ -209,6 +226,16 @@ documentsRouter.delete("/documents/:id", async (req, res) => {
   const documentId = uuidParam(req.params.id);
   const receiptId = await startDocumentDeletion(userId, documentId);
   if (!receiptId) throw notFound();
+  // File links issued earlier stop working now, not when the purge job runs (9.2). A failure here
+  // is not the caller's problem: access is already revoked and the job removes the files.
+  try {
+    await revokeDocumentFiles(userId, documentId, receiptId);
+  } catch (err) {
+    log.warn("document_files_revoke_failed", {
+      documentId,
+      errorName: err instanceof Error ? err.name : "unknown",
+    });
+  }
   kickRunner();
   log.info("document_deletion_started", { documentId, receiptId });
   send(res, 202, DeleteResponse, { receiptId });
@@ -227,7 +254,7 @@ documentsRouter.post("/documents/:id/versions", async (req, res) => {
       "Sample documents cannot be replaced. Upload your file as a new document instead.",
     );
   }
-  const versions = await listStoredVersions(caller.db, documentId);
+  const versions = await listVersionsOf(caller.db, [documentId]);
   if (versions.some((v) => isInFlight(v.status))) {
     throw new HttpError(
       "conflict",
@@ -318,7 +345,7 @@ documentsRouter.post("/documents/:id/versions/:vid/complete", async (req, res) =
     const active = await getStoredVersion(caller.db, documentId, doc.active_version_id);
     if (active?.sha256 && active.sha256 === inspection.sha256) {
       if (await deletePendingVersion(caller.userId, version.id, ["uploading"])) {
-        await removeStoredObjects(caller.userId, [version.object_path]);
+        await removeFileQuietly(caller.userId, version.id, version.object_path);
       }
       log.info("upload_identical", { documentId, versionId: version.id, activeId: active.id });
       send(res, 200, CompleteUploadResponse, {
@@ -358,6 +385,14 @@ documentsRouter.delete("/documents/:id/versions/:vid", async (req, res) => {
   if (!doc) throw notFound();
   const version = await getStoredVersion(caller.db, documentId, versionId);
   if (!version) throw notFound();
+  // POST /samples reuses a sample by title, so a sample emptied of its version could never be
+  // copied again. Samples change as a whole: delete the sample, then add the samples again.
+  if (doc.is_sample) {
+    throw new HttpError(
+      "conflict",
+      "A sample document cannot be changed. Delete it, then add the samples again.",
+    );
+  }
   if (version.id === doc.active_version_id) {
     throw new HttpError(
       "conflict",
@@ -368,24 +403,16 @@ documentsRouter.delete("/documents/:id/versions/:vid", async (req, res) => {
     throw new HttpError("conflict", "Only an upload or indexing in progress can be cancelled.");
   }
 
-  const cancelledJobs = await cancelVersionJobs(caller.userId, version.id);
   // The row goes first: once it is gone the version can no longer be published, and a version
-  // that was published meanwhile is not pending, so it is never deleted here.
+  // that was published meanwhile is no longer pending, so neither it nor its jobs are touched.
   if (!(await deletePendingVersion(caller.userId, version.id))) {
     throw new HttpError(
       "conflict",
       "This version changed while it was being cancelled. Refresh and try again.",
     );
   }
-  try {
-    await removeStoredObjects(caller.userId, [version.object_path]);
-  } catch (err) {
-    // The document purge lists and empties the whole folder, so the file cannot outlive it.
-    log.warn("version_file_remove_failed", {
-      versionId: version.id,
-      errorName: err instanceof Error ? err.name : "unknown",
-    });
-  }
+  const cancelledJobs = await cancelVersionJobs(caller.userId, version.id);
+  await removeFileQuietly(caller.userId, version.id, version.object_path);
   log.info("version_cancelled", { documentId, versionId: version.id, cancelledJobs });
   res.status(204).end();
 });
@@ -397,9 +424,38 @@ documentsRouter.get("/documents/:id/file", async (req, res) => {
   if (!doc?.active_version_id) throw notFound();
   const version = await getStoredVersion(db, documentId, doc.active_version_id);
   if (!version) throw notFound();
-  // Computed before signing, so the URL never outlives the time the client is told.
+  // Computed before signing, so the URL is valid until at least the time the client is told.
   const expiresAt = new Date(Date.now() + FILE_URL_SECONDS * 1000).toISOString();
   const url = await createSignedReadUrl(userId, version.object_path, FILE_URL_SECONDS);
   if (!url) throw notFound();
   send(res, 200, FileUrl, { versionId: version.id, url, expiresAt });
+});
+
+/**
+ * POST /documents/:id/brief (DECISIONS.md 9.1; cuttable): writes the active version's brief again
+ * when it was skipped or failed. Only while paid mode is "full": a brief is never written by a
+ * free or economy model on request. The brief job itself checks the daily brief allowance.
+ */
+documentsRouter.post("/documents/:id/brief", async (req, res) => {
+  const { userId, db } = auth(res);
+  const documentId = uuidParam(req.params.id);
+  const doc = await getDocument(db, documentId);
+  if (!doc) throw notFound();
+  if (doc.is_sample) {
+    throw new HttpError("conflict", "Sample documents come with their brief.");
+  }
+  const versionId = doc.active_version_id;
+  if (!versionId) throw new HttpError("conflict", "This document is still being indexed.");
+  const mode = await budgetGuard().paidMode();
+  if (mode !== "full") {
+    throw new HttpError("budget_reached", "Briefs are paused while the paid quota is limited.", {
+      retryable: true,
+    });
+  }
+  if (!(await reopenBrief(userId, versionId))) {
+    throw new HttpError("conflict", "This brief is ready or already being written.");
+  }
+  const jobId = await enqueueJob({ kind: "brief", ownerId: userId, documentId, versionId });
+  log.info("brief_requeued", { documentId, versionId, jobId });
+  res.status(202).json({ ok: true });
 });

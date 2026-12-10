@@ -30,6 +30,9 @@ function citation(n: number, documentId: string, versionId: string): Citation {
     chunkId: randomUUID(),
     page: 3,
     quote: "a fee of 10 percent",
+    start: 12,
+    end: 31,
+    matchKind: "exact",
     rects: [{ page: 3, x: 10, y: 20, w: 30, h: 2 }],
   };
 }
@@ -46,6 +49,7 @@ function answer(messageId: string, citations: Citation[]): Answer {
       writer: { provider: "openrouter", model: "writer-model" },
       judge: { provider: "openrouter", model: "judge-model" },
       tier: "primary",
+      privacy: "zdr",
     },
   };
 }
@@ -138,6 +142,24 @@ describe("parseTurn", () => {
     const parsed = parseTurn(row({ status: "answered", answer: { segments: "nope" } }));
     expect(parsed).toMatchObject({ status: "failed", invalid: true });
     expect(parseTurn(row({ status: "answered", answer: null }))).toMatchObject({
+      status: "failed",
+      invalid: true,
+    });
+  });
+
+  it("turns an answer with an uncited or unverified segment into a failed turn (invariant 7)", () => {
+    const id = randomUUID();
+    const stored = answer(id, [citation(1, docA, v1)]);
+    const uncited = { ...stored, segments: [{ text: "Hi.", citations: [], verdict: "supported" }] };
+    expect(parseTurn(row({ id, status: "answered", answer: uncited }))).toMatchObject({
+      status: "failed",
+      invalid: true,
+    });
+    const connective = {
+      ...stored,
+      segments: [{ text: "Also,", citations: [1], verdict: "not_factual" }],
+    };
+    expect(parseTurn(row({ id, status: "answered", answer: connective }))).toMatchObject({
       status: "failed",
       invalid: true,
     });

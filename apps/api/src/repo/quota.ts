@@ -3,8 +3,9 @@ import { adminClient } from "../db/clients.js";
 
 /** Supabase Free plan, whole project. Uploads pause for everyone at PROJECT_QUOTA_GUARD of either. */
 export const PROJECT_LIMITS = {
-  storageBytes: 1024 * 1024 * 1024,
-  databaseBytes: 500 * 1024 * 1024,
+  // Decimal, so the guard trips at the DECISIONS.md 10 figures: 800 MB storage, 400 MB database.
+  storageBytes: 1_000_000_000,
+  databaseBytes: 500_000_000,
 } as const;
 
 export function planFor(isGuest: boolean): (typeof PLAN_LIMITS)[PlanKind] {
@@ -16,6 +17,47 @@ export interface OwnerUsage {
   documents: number;
   /** Bytes of every stored version (not yet purged) of those documents. */
   storageBytes: number;
+}
+
+/**
+ * Failures that mean the file never became a usable PDF: the bytes were refused at validation.
+ * Such a version holds no indexed content, so it counts toward neither storage nor documents.
+ */
+export const UNCOUNTED_FAILURES: ReadonlySet<string> = new Set([
+  "not_pdf",
+  "too_large",
+  "upload_mismatch",
+]);
+
+export interface UsageVersionRow {
+  document_id: string;
+  byte_size: number | string;
+  status: string;
+  error_code: string | null;
+}
+
+/** True when a version counts toward the owner's storage (and keeps its document counted). */
+export function countsTowardUsage(v: Pick<UsageVersionRow, "status" | "error_code">): boolean {
+  if (v.status === "purged") return false;
+  return !(v.status === "failed" && v.error_code !== null && UNCOUNTED_FAILURES.has(v.error_code));
+}
+
+/**
+ * Pure part of getOwnerUsage. A document counts unless every version it has is uncounted (for
+ * example its only upload was refused as not_pdf); a document with no version rows still counts.
+ */
+export function summariseUsage(documentIds: string[], versions: UsageVersionRow[]): OwnerUsage {
+  const seen = new Set<string>();
+  const counted = new Set<string>();
+  let storageBytes = 0;
+  for (const v of versions) {
+    seen.add(v.document_id);
+    if (!countsTowardUsage(v)) continue;
+    counted.add(v.document_id);
+    storageBytes += Number(v.byte_size);
+  }
+  const documents = documentIds.filter((id) => counted.has(id) || !seen.has(id)).length;
+  return { documents, storageBytes };
 }
 
 /** What the owner currently holds. Secret-key reads, always filtered by owner_id. */
@@ -33,13 +75,12 @@ export async function getOwnerUsage(ownerId: string): Promise<OwnerUsage> {
 
   const { data: versions, error: vError } = await db
     .from("document_versions")
-    .select("byte_size")
+    .select("document_id, byte_size, status, error_code")
     .eq("owner_id", ownerId)
     .in("document_id", ids)
     .neq("status", "purged");
   if (vError) throw vError;
-  const storageBytes = (versions ?? []).reduce((sum, v) => sum + Number(v.byte_size), 0);
-  return { documents: ids.length, storageBytes };
+  return summariseUsage(ids, versions ?? []);
 }
 
 let pausedCache: { value: boolean; at: number } | undefined;

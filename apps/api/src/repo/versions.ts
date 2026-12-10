@@ -62,17 +62,6 @@ export async function listVersionsOf(db: Db, documentIds: string[]): Promise<Ver
   return data;
 }
 
-/** Every version of one of the caller's documents, newest first, with paths and hashes. */
-export async function listStoredVersions(db: Db, documentId: string): Promise<StoredVersionRow[]> {
-  const { data, error } = await db
-    .from("document_versions")
-    .select(STORED_VERSION_COLUMNS)
-    .eq("document_id", documentId)
-    .order("version_no", { ascending: false });
-  if (error) throw error;
-  return data;
-}
-
 /** One version of one of the caller's documents, or null when the caller cannot see it. */
 export async function getStoredVersion(
   db: Db,

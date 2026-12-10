@@ -3,7 +3,18 @@ import { Receipt } from "@sourcelens/shared";
 import { describe, expect, it } from "vitest";
 import { type ReceiptRow, toReceipt, toReceiptCounts } from "./receipts.js";
 
-const full = { files: 1, versions: 2, pages: 214, passages: 538, savedAnswers: 6, conversations: 0 };
+const full = {
+  files: 1,
+  versions: 2,
+  pages: 214,
+  passages: 538,
+  savedAnswers: 6,
+  conversations: 0,
+  recipients: [
+    { provider: "openrouter" as const, upstream: "OpenAI" },
+    { provider: "groq" as const, upstream: null },
+  ],
+};
 
 function row(overrides: Partial<ReceiptRow>): ReceiptRow {
   return {
@@ -31,6 +42,7 @@ describe("toReceiptCounts", () => {
         passages: 538,
         saved_answers: 6,
         conversations: 0,
+        recipients: full.recipients,
       }),
     ).toEqual(full);
   });
@@ -43,7 +55,13 @@ describe("toReceiptCounts", () => {
       passages: 0,
       savedAnswers: 0,
       conversations: 0,
+      recipients: [],
     });
+  });
+
+  it("lists each recipient once", () => {
+    const twice = [...full.recipients, { provider: "openrouter", upstream: "OpenAI" }];
+    expect(toReceiptCounts({ ...full, recipients: twice })?.recipients).toEqual(full.recipients);
   });
 
   it("returns null rather than a wrong number", () => {
@@ -54,6 +72,10 @@ describe("toReceiptCounts", () => {
     expect(toReceiptCounts({ ...full, pages: 1.5 })).toBeNull();
     expect(toReceiptCounts({ ...full, pages: "many" })).toBeNull();
     expect(toReceiptCounts({ ...full, pages: true })).toBeNull();
+    expect(toReceiptCounts({ ...full, recipients: "OpenAI" })).toBeNull();
+    expect(
+      toReceiptCounts({ ...full, recipients: [{ provider: "acme", upstream: null }] }),
+    ).toBeNull();
   });
 });
 

@@ -17,7 +17,7 @@ import {
   toDocumentSummary,
   type VersionRow,
 } from "./document-dto.js";
-import { insertVersion, listStoredVersions, listVersionsOf } from "./versions.js";
+import { insertVersion, listVersionsOf } from "./versions.js";
 
 // ---------- Reads (request-scoped client) ----------
 
@@ -71,8 +71,10 @@ export async function getDocumentDetail(
 ): Promise<DocumentDetail | null> {
   const doc = await getDocument(db, documentId);
   if (!doc) return null;
-  const versions: StoredVersionRow[] = await listStoredVersions(db, documentId);
-  const brief = doc.active_version_id ? await getBrief(db, doc.active_version_id) : null;
+  const [versions, brief] = await Promise.all([
+    listVersionsOf(db, [documentId]),
+    doc.active_version_id ? getBrief(db, doc.active_version_id) : null,
+  ]);
   return toDocumentDetail(doc, versions, brief);
 }
 
@@ -162,16 +164,38 @@ export async function startDocumentDeletion(
   return typeof data === "string" && data.length > 0 ? data : null;
 }
 
-/** Upload creations allowed per user per hour. */
-export const UPLOAD_RATE_LIMIT = 20;
-const UPLOAD_RATE_WINDOW_SECONDS = 3600;
+/**
+ * Moves the brief of one of the owner's versions from skipped or failed back to pending, clearing
+ * the old content. Conditional, so two concurrent requests re-enqueue it once. Returns false when
+ * there is no such brief or it is not skipped or failed.
+ */
+export async function reopenBrief(ownerId: string, versionId: string): Promise<boolean> {
+  const { data, error } = await adminClient()
+    .from("document_briefs")
+    .update({ status: "pending", content: null, provider: null, model: null })
+    .eq("owner_id", ownerId)
+    .eq("version_id", versionId)
+    .in("status", ["skipped", "failed"])
+    .select("version_id");
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+/** Upload creations allowed per user in one window (DECISIONS.md 10: `upload:u:{uid}`, 10 per 3,600 s). */
+export const UPLOAD_RATE_LIMIT = 10;
+export const UPLOAD_RATE_WINDOW_SECONDS = 3600;
+
+/** The rate_limits bucket that counts the owner's upload creations. */
+export function uploadRateBucket(ownerId: string): string {
+  return `upload:u:${ownerId}`;
+}
 
 /** Counts one upload creation for the owner (fixed one-hour window shared by every instance). */
 export async function consumeUploadRateLimit(
   ownerId: string,
 ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
   const { data, error } = await adminClient().rpc("consume_rate_limit", {
-    p_bucket: `upload:${ownerId}`,
+    p_bucket: uploadRateBucket(ownerId),
     p_limit: UPLOAD_RATE_LIMIT,
     p_window_seconds: UPLOAD_RATE_WINDOW_SECONDS,
   });
@@ -182,7 +206,11 @@ export async function consumeUploadRateLimit(
   const seconds = Number.isNaN(resetAt)
     ? UPLOAD_RATE_WINDOW_SECONDS
     : Math.ceil((resetAt - Date.now()) / 1000);
-  return { allowed: row.allowed, retryAfterSeconds: Math.max(1, seconds) };
+  // At least 1 second, at most one window, whatever the difference between the two clocks.
+  return {
+    allowed: row.allowed,
+    retryAfterSeconds: Math.min(UPLOAD_RATE_WINDOW_SECONDS, Math.max(1, seconds)),
+  };
 }
 
 // ---------- Titles and file names ----------
