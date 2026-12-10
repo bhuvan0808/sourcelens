@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EvidencePassage } from "../evidence/types.js";
 import { buildUnits } from "../evidence/units.js";
 import { InvalidOutputError } from "../llm/types.js";
-import { cardBackSentences, slideBullets, toolCaps } from "./check.js";
+import { cardBackSentences, checkDraft, flatten, slideBullets, toolCaps } from "./check.js";
 import { buildToolPrompt, parseDraft, toolInstructions, toolSchema } from "./prompts.js";
 
 const CONTENT =
@@ -102,5 +102,30 @@ describe("parseDraft", () => {
     expect(() => parseDraft("summary", { status: "answered", missing: "", sentences: [] })).toThrow(
       InvalidOutputError,
     );
+  });
+
+  it("keeps a draft where one sentence cites four units; Layer 1 drops only that sentence", () => {
+    const two = buildUnits([
+      PASSAGE,
+      { ...PASSAGE, chunkId: "00000000-0000-4000-8000-000000000002" },
+    ]);
+    const good = { cite: ["P1.1"], quote: "The annual fee is 1.25%", text: "The fee is 1.25%." };
+    const many = { ...good, cite: ["P1.1", "P1.2", "P2.1", "P2.2"] };
+    const draft = parseDraft("summary", {
+      sections: [{ heading: "Fees", sentences: [good, many] }],
+    });
+    expect(draft.items[0]?.sentences).toHaveLength(2);
+    const checked = checkDraft(draft, two, {
+      strictQuotes: false,
+      caps: toolCaps("summary", null),
+    });
+    expect(flatten(checked.items).map((s) => s.cite)).toEqual([["P1.1"]]);
+    expect(checked.removed).toBe(1);
+    // Far more cites than any sentence could need is still the wrong shape.
+    expect(() =>
+      parseDraft("summary", {
+        sections: [{ heading: "", sentences: [{ ...good, cite: Array(13).fill("P1.1") }] }],
+      }),
+    ).toThrow(InvalidOutputError);
   });
 });

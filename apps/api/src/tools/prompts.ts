@@ -126,8 +126,17 @@ export function toolSchema(
 
 // ---------- Zod (our structural check; failure is invalid_output, the next slot) ----------
 
+/**
+ * Cites accepted per sentence by the parse. Layer 1 (evidence/layer1.ts checkIds) drops any
+ * sentence citing more than MAX_CITES units, so a draft where one sentence cites four units loses
+ * that sentence, not the whole draft and the run's time (seen with real providers: a summary
+ * draft of 15 sentences was rejected for two sentences with four cites, and the fallback writer
+ * pushed the run past 35 s).
+ */
+const PARSE_MAX_CITES = MAX_CITES * 4;
+
 const SentenceZ = z.object({
-  cite: z.array(z.string()).max(MAX_CITES),
+  cite: z.array(z.string()).max(PARSE_MAX_CITES),
   quote: z.string().max(MAX_FIELD_CHARS),
   text: z.string().max(MAX_FIELD_CHARS),
 });
