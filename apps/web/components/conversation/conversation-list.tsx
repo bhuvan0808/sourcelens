@@ -109,7 +109,8 @@ export function ConversationList({
         </h2>
         <Button variant="outline" size="sm" onClick={() => onSelect(null)}>
           <PlusIcon aria-hidden="true" data-icon="inline-start" />
-          New conversation
+          {/* The rail is narrow: the full name is kept for assistive technology. */}
+          New<span className="sr-only"> conversation</span>
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-rule">{body}</div>

@@ -245,13 +245,17 @@ export function Workspace() {
   // ---------- The brief opens by itself the first time a version is ready ----------
 
   const readyVersionId = detail?.status === "active" ? (detail.activeVersion?.id ?? null) : null;
+  // Only a brief that exists or is being written: a document without one (the samples) opens on
+  // its pages, not on an empty panel.
+  const briefStatus = detail?.brief?.status ?? null;
+  const hasBrief = briefStatus === "ready" || briefStatus === "pending";
   useEffect(() => {
-    if (!readyVersionId || hasSeenBrief(readyVersionId)) return;
+    if (!readyVersionId || !hasBrief || hasSeenBrief(readyVersionId)) return;
     markBriefSeen(readyVersionId);
     // Never over a passage the person has just asked to see.
     if (jumpRef.current?.target.versionId === readyVersionId) return;
     setBriefOpen(true);
-  }, [readyVersionId]);
+  }, [readyVersionId, hasBrief]);
 
   // Say once when the open document becomes ready.
   const phaseKind = detail ? documentPhase(detail).kind : null;
