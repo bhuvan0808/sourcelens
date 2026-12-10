@@ -2,11 +2,18 @@
   "name": "sourcelens",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=24" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "npm run build -w @sourcelens/shared && concurrently -n shared,api,web -c gray,magenta,blue \"npm run dev -w @sourcelens/shared\" \"npm run dev -w @sourcelens/api\" \"npm run dev -w @sourcelens/web\"",
     "build": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/api && npm run build -w @sourcelens/web",
+    "build:web": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/web",
+    "build:api": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/api",
     "typecheck": "npm run build -w @sourcelens/shared && npm run typecheck --workspaces --if-present",
     "lint": "biome check .",
     "format": "biome check --write .",

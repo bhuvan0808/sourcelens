@@ -1,0 +1,15 @@
+name: keepalive
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call the tick endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          KEEPALIVE_URL: ${{ secrets.KEEPALIVE_URL }}
+        run: curl -fsS -m 30 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$KEEPALIVE_URL"

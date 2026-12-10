@@ -4,7 +4,27 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/node_modules", "!**/.next", "!**/dist", "!**/build", "!**/coverage", "!**/next-env.d.ts", "!supabase/.temp"]
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.next",
+      "!**/dist",
+      "!**/build",
+      "!**/coverage",
+      "!**/next-env.d.ts",
+      "!supabase/.temp",
+      "!**/*.md",
+      "!**/*.yml",
+      "!**/*.yaml",
+      "!docs",
+      "!Takehome-doc",
+      "!research_notes",
+      "!reports",
+      "!tools",
+      "!virallens_colorpalette",
+      "!.ops",
+      "!apps/api/samples"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },

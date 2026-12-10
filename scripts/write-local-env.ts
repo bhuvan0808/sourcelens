@@ -28,7 +28,7 @@ for (const name of ["API_URL", "PUBLISHABLE_KEY", "SECRET_KEY", "DB_URL"]) {
 }
 
 const header =
-  "# Written by scripts/write-local-env.mjs from `supabase status`. Local development only.";
+  "# Written by scripts/write-local-env.ts from `supabase status`. Local development only.";
 
 const api = [
   header,
