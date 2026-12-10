@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "regions": ["hnd1"],
+  "installCommand": "cd ../.. && npm ci",
+  "buildCommand": "cd ../.. && npm run build:api",
+  "outputDirectory": "dist",
+  "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json",
+  "functions": {
+    "index.js": {
+      "maxDuration": 300,
+      "supportsCancellation": true
+    },
+    "dist/index.js": {
+      "includeFiles": "{samples/**,../../node_modules/pdfjs-dist/package.json,../../node_modules/pdfjs-dist/cmaps/**,../../node_modules/pdfjs-dist/standard_fonts/**}"
+    }
+  },
+  "crons": [{ "path": "/internal/cron/tick", "schedule": "17 3 * * *" }]
+}
