@@ -115,12 +115,17 @@ flowchart LR
 
 ### 2.3 Vercel project layout
 
+> **As built, 10 December 2026.** Two things differ from the plan below; the text and the `apps/api/vercel.json` block in this section show what is deployed.
+>
+> 1. **Plan and team.** Both projects run in a Vercel Pro *trial* team (ends 24 December 2026), not on Hobby. The author's Hobby team had used 3.88 of its 4 Active CPU hours (rolling 30 days) on other apps, and reaching that limit pauses every project in the team. Limits quoted as "Hobby" in this record are the planning assumptions; the code still budgets for them.
+> 2. **API build.** The Express preset type-checks a TypeScript entry itself and resolves every import in CommonJS mode, which rejects a valid ESM default import (`helmet`) that the project's own NodeNext typecheck accepts. The API is therefore compiled with `tsc` and the preset uses the compiled `dist/index.js` through `outputDirectory`. The preset applies function settings from the `functions` key `index.js` and included files from the key of the resolved entry, `dist/index.js`. Each of these was confirmed by running Vercel's builder (CLI 68.9.0) in a Linux container, reading `.vc-config.json`, and booting the built function there.
+
 Both projects import the same repository. Set Node.js 24.x in each project's settings and add `"engines": { "node": "24.x" }` to `apps/web/package.json` and `apps/api/package.json`. "Include files outside the Root Directory" must stay on (the default). The browser calls the API domain directly, with CORS and a bearer token. There is no Next.js rewrite proxy, because external rewrites time out at 120 seconds.
 
 | Project | Root Directory | Framework preset | Entry |
 |---|---|---|---|
 | `sourcelens-app` (`sourcelens-app.vercel.app`) | `apps/web` | Next.js | Next.js app; `proxy.ts` refreshes the session |
-| `sourcelens-api` (`sourcelens-api.vercel.app`) | `apps/api` | Express | `apps/api/src/index.ts` |
+| `sourcelens-api` (`sourcelens-api.vercel.app`) | `apps/api` | Express | `apps/api/dist/index.js`, compiled from `apps/api/src/index.ts` |
 
 **API entry rule.** Vercel's zero-config Express looks for `app.*`, `index.*`, `server.*`, `src/app.*`, `src/index.*` and `src/server.*`. The entry file must import `express` and default-export the app. The candidate order is not documented, so exactly one candidate may exist:
 
@@ -137,7 +142,14 @@ Both projects import the same repository. Set Node.js 24.x in each project's set
   "regions": ["hnd1"],
   "installCommand": "cd ../.. && npm ci",
   "buildCommand": "cd ../.. && npm run build:api",
+  "outputDirectory": "dist",
   "ignoreCommand": "test -n \"$VERCEL_GIT_PREVIOUS_SHA\" && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json",
+  "functions": {
+    "index.js": { "maxDuration": 300, "supportsCancellation": true },
+    "dist/index.js": {
+      "includeFiles": "{samples/**,../../node_modules/pdfjs-dist/package.json,../../node_modules/pdfjs-dist/cmaps/**,../../node_modules/pdfjs-dist/standard_fonts/**}"
+    }
+  },
   "crons": [{ "path": "/internal/cron/tick", "schedule": "17 3 * * *" }]
 }
 ```
@@ -154,13 +166,13 @@ Both projects import the same repository. Set Node.js 24.x in each project's set
 }
 ```
 
-Root `package.json` scripts to add: `"build:web": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/web"` and `"build:api": "npm run build -w @sourcelens/shared"`. `@sourcelens/shared` exports only `dist`, which is git-ignored, so every Vercel build compiles it first.
+Root `package.json` scripts to add: `"build:web": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/web"` and `"build:api": "npm run build -w @sourcelens/shared && npm run build -w @sourcelens/api"`. `@sourcelens/shared` exports only `dist`, which is git-ignored, so every Vercel build compiles it first; the API build then emits `apps/api/dist`, which the Express preset serves.
 
 - **ignoreCommand** compares with the project's last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`), not only the last commit of a push, and also watches the root `package.json`. It fails safe: an empty variable fails `test -n`, and a SHA outside Vercel's 10-commit shallow clone makes `git diff` exit 128; both mean "build". Never write it without the `test -n` guard: `git diff --quiet HEAD -- …` on a clean checkout exits 0 and would skip the build.
 - **maxDuration:** not set. On Hobby the default and the ceiling are both 300 s. Code budgets 270 s (`getDeadline()` minus 30 s).
 - **memory:** cannot be set on Hobby (2 GB).
 - **regions:** `hnd1` (Tokyo) in both projects, next to Supabase `ap-northeast-1`. Hobby allows one region.
-- **Cancellation (required):** once the skeleton deploy works, add `"functions": { "src/index.ts": { "supportsCancellation": true } }` so a client disconnect reaches the function. If the build rejects the glob, use the function path the build log reports. Vercel may stop a cancelled invocation early, so usage rows for aborted attempts are written inside `waitUntil`. The abort itself comes from `res.on("close")` in `openSse`, never from `req.on("close")` (4.4). 0.1 item 11 checks the result; if disconnects never arrive, the 45 s bound still holds.
+- **Cancellation (required):** `"functions": { "index.js": { "supportsCancellation": true } }` so a client disconnect reaches the function. The key is `index.js` whatever the entry file is called: that is the source name the Express preset registers, and a key such as `src/index.ts` or `dist/index.js` is silently ignored for function settings (seen in the built `.vc-config.json`). Vercel may stop a cancelled invocation early, so usage rows for aborted attempts are written inside `waitUntil`. The abort itself comes from `res.on("close")` in `openSse`, never from `req.on("close")` (4.4). 0.1 item 11 checks the result; if disconnects never arrive, the 45 s bound still holds.
 - **If the skeleton deploy fails:**
   1. *Entry not detected:* move to the classic layout. Create `apps/api/api/index.ts` (`export { default } from "../src/index.js"`) and add the rewrite `{ "source": "/(.*)", "destination": "/api" }`.
   2. *`@sourcelens/shared` not resolved:* bundle the API with esbuild into `apps/api/dist/bundle.js` (shared inlined, `node_modules` external), and make the entry re-export it.

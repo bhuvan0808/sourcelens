@@ -12,8 +12,8 @@ Read first, in this order of precedence:
 ## Stack
 
 - TypeScript everywhere, ESM, Node 24. npm workspaces: `apps/web`, `apps/api`, `packages/shared`.
-- Web: Next.js 16 App Router, Tailwind 4, shadcn/ui on Base UI with the Sera style. Hosted on Vercel Hobby.
-- API: Express 5, deployed as Vercel Functions; ingestion runs as resumable job steps. Locally `npm run dev` runs everything.
+- Web: Next.js 16 App Router, Tailwind 4, shadcn/ui on Base UI with the Sera style. Hosted on Vercel (a Pro trial team until 24 Dec 2026; see `docs/DECISIONS.md` 2.3).
+- API: Express 5, deployed as one Vercel Function built from compiled output (`npm run build:api`, then `apps/api/dist`; see `apps/api/vercel.json`); ingestion runs as resumable job steps. Locally `npm run dev` runs everything.
 - Data: Supabase Free (Auth with Google and guests, Postgres with pgvector, private Storage, pg_cron).
 - Models: Vercel AI SDK with OpenRouter as the primary provider. Gemini, Groq and OpenRouter free models are fallbacks that run only after the user opts in. Embeddings: Cloudflare Workers AI `bge-small-en-v1.5` (384 dimensions).
 - Orchestration: LangGraph.js, as the runtime for the answer graph and nothing else.
@@ -60,7 +60,7 @@ A change that breaks one of these is wrong, whatever the task says. Stop and ask
 
 **Database**
 
-- `supabase/migrations/20261209000000_init.sql` is applied to the hosted project (10 Dec 2026). Never edit it. Every schema change, including the data model deltas in `docs/DECISIONS.md`, goes in a new migration file with a later timestamp. Apply it locally with `npx supabase migration up` or `npx supabase db reset`.
+- All four files in `supabase/migrations/` (init, v31_deltas, requeue_guest_expiry, storage_upload_guard) are applied to the hosted project (10 Dec 2026). Never edit an applied migration. Every schema change goes in a new migration file with a later timestamp. Apply it locally with `npx supabase migration up` or `npx supabase db reset`.
 
 **Privacy**
 
