@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://sourcelens-app.vercel.app"><b>Live demo</b></a>
   &nbsp;&middot;&nbsp;
-  <b>Demo video</b> <!-- LEAD: demo video link. Once the video is recorded, turn the bold "Demo video" on this line into a link to it, like the two around it. -->
+  <a href="https://www.loom.com/share/3467338b15124eb4870916e07e1a224a"><b>Demo video</b></a>
   &nbsp;&middot;&nbsp;
   <a href="https://github.com/bhuvan0808/sourcelens"><b>Source</b></a>
 </p>
