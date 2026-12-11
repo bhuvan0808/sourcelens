@@ -28,9 +28,11 @@ export function TopBar({ variant = "app" }: { variant?: "app" | "public" }) {
   const isApp = variant === "app";
   const AnyLink = isApp ? Link : DocumentLink;
 
+  // h-14 sits on the header itself, border included, so --top-bar-height (3.5rem) is exact: a
+  // full-height page (h-app) plus this bar is the viewport, not 1 px more.
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background">
-      <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
+    <header className="sticky top-0 z-40 h-14 border-b border-border bg-background">
+      <div className="flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-4">
         {isApp && <SidebarToggle />}
         <AnyLink
           href="/"
@@ -114,6 +116,8 @@ function SidebarToggle(props: ComponentProps<"button">) {
   const sidebar = useSidebar();
   if (!sidebar) return null;
   const label = "Show or hide the sidebar";
+  // From 1024 px the toggle shows the docked sidebar; below, it opens the sheet.
+  const controls = sidebar.dockedWidth ? "app-sidebar" : "app-sidebar-sheet";
   return (
     <Tooltip>
       <TooltipTrigger
@@ -122,7 +126,7 @@ function SidebarToggle(props: ComponentProps<"button">) {
             variant="ghost"
             size="icon-sm"
             aria-label={label}
-            aria-controls="app-sidebar"
+            aria-controls={controls}
             aria-expanded={sidebar.expanded}
             onClick={sidebar.toggle}
             {...props}

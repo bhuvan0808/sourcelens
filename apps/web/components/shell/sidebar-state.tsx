@@ -24,6 +24,8 @@ import {
  *   the "sl-sidebar" cookie ("open" | "closed", SameSite=Lax, a year). The server layouts read
  *   it and pass `initialDocked`, so the first render is already right: no flash after load.
  * - Below 1024 px it is a sheet from the left; the same toggle opens it.
+ * - The docked sidebar slides only after the person has used the toggle (`animated`), so nothing
+ *   moves on first paint, on a page restored by the back button, or when the window is resized.
  */
 
 const CHANGE_EVENT = "sl-sidebar-change";
@@ -61,6 +63,10 @@ function readDockedWidth(): boolean {
 interface SidebarContextValue {
   /** The docked sidebar is shown (1024 px and up). */
   docked: boolean;
+  /** The window is wide enough for the docked sidebar (1024 px and up); below, the sheet opens. */
+  dockedWidth: boolean;
+  /** The toggle has been used since the page loaded: from then on the docked sidebar slides. */
+  animated: boolean;
   /** The mobile sheet is open (below 1024 px). */
   sheetOpen: boolean;
   setSheetOpen: (open: boolean) => void;
@@ -89,6 +95,7 @@ export function SidebarProvider({
   );
   const dockedWidth = useSyncExternalStore(subscribeWidth, readDockedWidth, () => true);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [animated, setAnimated] = useState(false);
 
   // Widening the window past 1024 px docks the sidebar: close the sheet (and its overlay).
   useEffect(() => {
@@ -108,14 +115,17 @@ export function SidebarProvider({
   }, []);
 
   const toggle = useCallback(() => {
-    if (readDockedWidth()) writeDocked(!readDocked(initialDocked));
-    else setSheetOpen((open) => !open);
+    if (readDockedWidth()) {
+      // Both updates land in one render, so the slide starts with the state change.
+      setAnimated(true);
+      writeDocked(!readDocked(initialDocked));
+    } else setSheetOpen((open) => !open);
   }, [initialDocked]);
 
   const expanded = dockedWidth ? docked : sheetOpen;
   const value = useMemo(
-    () => ({ docked, sheetOpen, setSheetOpen, toggle, expanded }),
-    [docked, sheetOpen, toggle, expanded],
+    () => ({ docked, dockedWidth, animated, sheetOpen, setSheetOpen, toggle, expanded }),
+    [docked, dockedWidth, animated, sheetOpen, toggle, expanded],
   );
   return <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>;
 }
