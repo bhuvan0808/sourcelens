@@ -403,3 +403,93 @@ Places where the AI (Claude, working in Claude Code) was wrong, how it was caugh
 - **What was wrong.** To rescue YouTube imports from Gemini's "high demand" errors, the AI first wrote three attempts with pauses of 3 and 6 seconds, on the belief that the overload lasts only a moment.
 - **How it was caught.** A check of the import's transcription step with the real provider, before committing: all three attempts got a 503 within 17 seconds, while a single call a minute later succeeded. The overload comes in bursts.
 - **Fix.** Four attempts with pauses of 3, 8 and 15 seconds, while at least 45 seconds remain before the deadline. The next real check got a 503 on the first attempt and a transcript on the second (`ed1205d`).
+
+## 2026-12-10 · Popups scaled their text, and dialogs sat on half pixels
+
+- **What was wrong.** The popup components the AI built animated with zoom keyframes (0.98 to 1), switched their overflow to hidden while closing, kept `transition: all` (a duration utility with no property named), and centred dialogs with a −50% translate. The text inside a menu moved by up to 7.4 px while it opened or closed, an inner scrollbar vanished mid-fade and widened the items by 15 px, and dialogs of odd height drew blurred text.
+- **How it was caught.** The owner saw it: "the text inside them is a bit unaligned when we open and close". An agent then logged every popup's text position on every animation frame.
+- **Fix.** Popups only fade, as an opacity transition between Base UI's starting and ending styles; dialogs are centred by layout. Text travel afterwards: 0.00 px on every popup (`377ac2a`).
+
+## 2026-12-10 · The docked sidebar had no transition at all
+
+- **What was wrong.** The AI built the sidebar's open and close as a display switch, so it appeared and vanished in one frame and the page jumped.
+- **How it was caught.** The owner: "the sidebar is not closing smoothly".
+- **Fix.** One layout change, then a 200 ms slide on a transform; hidden, the sidebar is inert (`c9616ef`).
+
+## 2026-12-11 · A claimed performance gain was machine load
+
+- **What was wrong.** The agent finishing the sidebar work first recorded that the change cut long animation frames in the workspace from 7 to 3, by comparing its run with an earlier agent's.
+- **How it was caught.** Its own same-session comparison against an emulation of the old behaviour: 6 and 6. The earlier difference came from four agents sharing the machine.
+- **Fix.** The notes, the commit message and `docs/DESIGN.md` claim only the slide; the long-frame count is stated as unchanged (`c9616ef`).
+
+## 2026-12-11 · Stop also submitted the form
+
+- **What was wrong.** In the chat box and in a tool's options card, the Stop button turned back into a submit button during its own click, so stopping also submitted: an error appeared, a drafted question would have been asked, and a tool started a new run. After a stopped first question, the next one answered "Not found", because the address kept a conversation id the server had never saved.
+- **How it was caught.** The interface audit's keyboard and mouse scripts, then the fixing agent's request counts.
+- **Fix.** Stop cancels its own click, and a conversation that was never saved is started again instead of asked with its id (`312cd89`).
+
+## 2026-12-11 · A citation tapped on a phone stayed on page 1
+
+- **What was wrong.** Below 1024 px the reader is hidden while the chat shows. The citation jump waited two frames and gave up, so the document opened on page 1 with no highlight. The product's central promise did not work on phones and tablets, and the earlier phone checks had looked only at layout.
+- **How it was caught.** An agent researching reference sites tried the flow at 390 and 768 px.
+- **Fix.** The jump waits until the reader is visible and measured, then asks again until nothing moves (`312cd89`). The lead's smoke test now taps a citation at 390 px.
+
+## 2026-12-11 · Every first question logged a 404
+
+- **What was wrong.** Since the first version, the workspace asked the server for a new conversation as soon as its id appeared, before the first answer had saved it. The server answered 404 on every first question; nothing broke, so nobody saw it.
+- **How it was caught.** The lead's combined smoke test failed its "no console errors" check, and a request log showed the order.
+- **Fix.** The query waits while the question that starts the conversation is running (`312cd89`).
+
+## 2026-12-11 · A refused file hid the progress of everything after it
+
+- **What was wrong.** On the home, the line "One file was not added…" outranked the progress line and was cleared only by the next drop. After one refused file, a pasted link or the accepted files of the same drop showed no progress at all.
+- **How it was caught.** The interface audit dropped a .zip and then pasted a link.
+- **Fix.** Progress and the refusal show side by side, and any new action clears the refusal (`01122a0`).
+
+## 2026-12-11 · The consent text pointed to a Settings page that does not exist
+
+- **What was wrong.** The free-provider notice ended "You can turn these off at any time in Settings." There is no Settings page; the switches are on the Account page.
+- **How it was caught.** The interface audit of the consent dialog.
+- **Fix.** The sentence names the Account page. Because the text changed, the consent versions moved to `.r2`, so earlier consents are asked again (`eaef1ab`).
+
+## 2026-12-11 · The app described things that were not built or not enforced
+
+- **What was wrong.** "How it works" said the Select step adds neighbouring passages and keeps table headers; it does neither. Sign-in and Privacy said guest sign-in "is protected by" Cloudflare Turnstile, while the server-side setting that enforces it was still off. Privacy gave Vercel's log retention as 1 hour, the figure of a plan the projects had left. The API refused a brief for a sample with "Sample documents come with their brief."; they come without one.
+- **How it was caught.** A documentation audit that checked each claim against the code and the deployment notes.
+- **Fix.** Each sentence now says what is true (`a053951`, `63e6419`); the README and `docs/ARCHITECTURE.md` state that the bot check is not enforced on the server yet (`ce32cdc`).
+
+## 2026-12-11 · The planning documents promised checks that were never built
+
+- **What was wrong.** The decision record describes a quality breaker; it exists as a tested function that nothing calls. The build guide promises a start-up check that refuses tracing variables; it was never written. The guide also says the README's diagram is generated from the graph; it is drawn by hand.
+- **How it was caught.** The same documentation audit.
+- **Fix.** Dated "as built" notes in both documents, and `docs/ARCHITECTURE.md` says tracing is off by configuration only (`ce32cdc`). The two checks are still not built.
+
+## 2026-12-10 · Interface rules the project's own design contract already stated
+
+- **What was wrong.** Keyboard focus could land on a button hidden under the sticky top bar; the menu row under the mouse was 1.05:1 against the menu; delete confirmations had the same colour as the dimmed page; link-style buttons were 22 px tall on touch screens; "Today" and "Yesterday" in the sidebar used UTC days; the top bar was 57 px in a layout that assumes 56, which gave the workspace a 1 px page scroll.
+- **How it was caught.** An audit against Vercel's Web Interface Guidelines that measured each one in a browser.
+- **Fix.** `377ac2a`, `c9616ef`, `0666a77` and `65eed92`.
+
+## 2026-12-11 · Fixes that broke something else, caught before commit
+
+- **What was wrong.** Replacing the popup keyframes removed the New folder dialog's opening fade, because it was remounted with a key and a dialog that mounts open skips its transition. Buttons made focusable while off stopped answering their arrow keys, because a disabled Base UI button does not call its own key handler. Focus was sent back to "Present" before the browser had left full screen, and landed on the page. A wider resize handle took drags meant for the reader's scrollbar. A script wrote a raw no-break space into `format.ts` instead of its escape. A reworded privacy sentence claimed more than the page had said. The lead put a JSX comment before a component's root element.
+- **How it was caught.** The agents' own after-measurements and scripts, a byte dump, and re-reading before moving on.
+- **Fix.** Each was corrected or reverted in the same pass; none reached a commit.
+
+## 2026-12-11 · Measurement scripts that misreported the product
+
+- **What was wrong.** A frame recorder passed a Playwright-only selector to `document.querySelector`, which threw, so two menus logged no frames in two runs. A popover scenario ran on Summary, which has no Options button, and timed out every time. A scroll jump caused by Playwright's own click was first taken for an app defect. Escape pressed from the resize handle was read as "Escape does not close the brief". An audit said no test pins the duration format; one does.
+- **How it was caught.** Reading the logs against the code, a raw mouse click in place of the library call, and a search of the tests.
+- **Fix.** The scripts were corrected and re-run before anything was reported; the duration format was left alone.
+
+## 2026-12-10 · Two eight-agent runs were cut off by the usage limit
+
+- **What was wrong.** The lead launched eight heavy agents in parallel, twice. Each run hit the five-hour usage limit after about half an hour with most agents unfinished, and the second launch repeated the first's mistake on a fresh allowance. About ten hours passed before the work was done, and twenty leftover servers had to be stopped by hand.
+- **How it was caught.** The workflow reported six of eight, then seven of eight, agents failed on the limit.
+- **Fix.** From the second run on, every agent wrote one-line progress notes as it worked, which let a third run of four lean agents with fixed lists finish from what was left.
+
+## 2026-12-11 · Two slips in the documentation pass
+
+- **What was wrong.** The agent writing the docs edited `CLAUDE.md` because its task said to, although only the owner or the lead may change the project's instruction file. The lead's brief dated the first complete YouTube import to 11 December; the run's log says 23:58 on 10 December.
+- **How it was caught.** The agent re-read its rules and reverted its edit; it also checked the date against the log.
+- **Fix.** The lead made the two factual `CLAUDE.md` edits itself and told the owner; the docs say 10 December (`ce32cdc`).
