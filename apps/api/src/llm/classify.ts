@@ -354,10 +354,15 @@ const GROQ_ROWS: Row[] = [
   },
   {
     // Per-minute requests (data.error.type "requests", requests left) or tokens ("tokens").
+    // With no retry-after header Groq is saying the request itself is larger than the model's
+    // tokens-per-minute limit (seen with real providers on 10 December 2026: "Requested 1046"
+    // against a limit of 1,000 for the default free judge). Waiting cannot help, and the chain
+    // retries the same slot after any wait of 5 s or less, which spent two of a tool run's four
+    // calls on a model that could not answer. A minute's pause sends the chain to the next slot.
     name: "groq_429_wait",
     when: (f) => f.status === 429,
     result: (f, _s, now) => {
-      const ms = retryAfter(f, now) ?? 5_000;
+      const ms = retryAfter(f, now) ?? 60_000;
       return { outcome: "wait", scope: "model", retryAfterMs: ms, openUntil: inMs(now, ms) };
     },
   },

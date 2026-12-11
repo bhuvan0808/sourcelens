@@ -267,6 +267,22 @@ describe("classify: Groq rows (day-1 shapes)", () => {
     expect(r.row).toBe("groq_429_wait");
     expect(r.result).toMatchObject({ outcome: "wait", retryAfterMs: 2_000 });
   });
+  it("groq_429_wait: no retry-after (a request over the per-minute token limit) pauses the slot for a minute", () => {
+    const r = run(
+      api(
+        429,
+        undefined,
+        { "x-ratelimit-remaining-requests": "969" },
+        { error: { message: "m", type: "tokens" } },
+      ),
+      GROQ,
+    );
+    expect(r.row).toBe("groq_429_wait");
+    // Over 5 s, so the chain does not wait and retry the same slot: it opens the model's
+    // circuit and tries the next one.
+    expect(r.result).toMatchObject({ outcome: "wait", scope: "model", retryAfterMs: 60_000 });
+    expect(r.result.openUntil?.getTime()).toBe(now.getTime() + 60_000);
+  });
   it("groq_400", () => {
     expect(run(api(400, undefined), GROQ).result.outcome).toBe("invalid_output");
   });
