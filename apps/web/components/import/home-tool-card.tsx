@@ -1,6 +1,6 @@
 "use client";
 
-import { FlaskConicalIcon } from "lucide-react";
+import { FlaskConicalIcon, LoaderCircleIcon } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useEffect, useRef } from "react";
 
@@ -69,15 +69,18 @@ export function HomeToolCard() {
   // On a small screen the status line sits under the card, below the fold: bring it into view
   // when work starts or fails, so the person sees what is happening.
   const statusEndRef = useRef<HTMLDivElement>(null);
-  const { error: errorView, status: statusText } = importer;
+  const { error: errorView, status: statusText, rejected, busyWith } = importer;
   useEffect(() => {
-    if (!errorView && !statusText) return;
+    if (!errorView && !statusText && !rejected) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     statusEndRef.current?.scrollIntoView({
       block: "nearest",
       behavior: reduce ? "auto" : "smooth",
     });
-  }, [errorView, statusText]);
+  }, [errorView, statusText, rejected]);
+
+  // The button that was pressed shows the spinner; the others only switch off.
+  const samplesPending = busyWith === "samples";
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,7 +98,15 @@ export function HomeToolCard() {
           if (tool === "writer" || tool === "research") importer.startInstruction(tool, text);
         }}
         busy={importer.busy}
+        pending={
+          busyWith === "files"
+            ? "files"
+            : busyWith === "paste" || busyWith === "instruction"
+              ? "paste"
+              : null
+        }
         status={importer.status}
+        notice={rejected}
         error={
           importer.error ? (
             <ImportErrorMessage error={importer.error} onRetry={importer.retry} />
@@ -113,8 +124,17 @@ export function HomeToolCard() {
           onClick={importer.addSamples}
           disabled={importer.busy}
           focusableWhenDisabled
+          aria-busy={samplesPending || undefined}
         >
-          <FlaskConicalIcon aria-hidden="true" data-icon="inline-start" />
+          {samplesPending ? (
+            <LoaderCircleIcon
+              aria-hidden="true"
+              data-icon="inline-start"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <FlaskConicalIcon aria-hidden="true" data-icon="inline-start" />
+          )}
           Try it with sample documents
         </Button>
         <p className="max-w-md type-ui-sm text-muted-foreground">

@@ -101,5 +101,19 @@ describe("checkImportBlocks", () => {
     }));
     expect(blockChars(blocks)).toBeGreaterThan(IMPORT_LIMITS.maxChars);
     expect(() => checkImportBlocks(blocks)).toThrow(/too long/);
+    expect(() => checkImportBlocks(blocks)).toThrow(/split it into smaller files.$/);
+    // Pasted text is not a file: the next step is to paste less.
+    expect(() => checkImportBlocks(blocks, "text")).toThrow(
+      /^This text is too long .* paste it in smaller parts.$/,
+    );
+  });
+
+  it("gives a file and pasted text their own next step when there is no text", () => {
+    expect(() => checkImportBlocks([{ type: "pagebreak" }])).toThrow(
+      "This file has no text SourceLens can read. Try another file, or paste the text.",
+    );
+    expect(() => checkImportBlocks([{ type: "pagebreak" }], "text")).toThrow(
+      "There is nothing to read in what you pasted. Paste the text again, or add it as a file.",
+    );
   });
 });

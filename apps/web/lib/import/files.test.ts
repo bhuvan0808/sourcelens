@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { ImportFileError } from "./blocks";
 import {
+  checkRequestSize,
   classifyPaste,
   convertPastedText,
   fileImportKind,
+  fileTooLargeMessage,
   titleFromFileName,
   titleFromText,
 } from "./files";
@@ -81,5 +83,32 @@ describe("convertPastedText", () => {
 
   it("refuses text with nothing readable in it", () => {
     expect(() => convertPastedText("​​")).toThrow(ImportFileError);
+  });
+
+  it("gives pasted text a next step that is about pasting, not about files", () => {
+    expect(() => convertPastedText("​​")).toThrow(
+      "There is nothing to read in what you pasted. Paste the text again, or add it as a file.",
+    );
+  });
+});
+
+describe("size messages", () => {
+  it("keeps the unit beside the number and says what to do next", () => {
+    expect(fileTooLargeMessage("docx", 20_000_000)).toBe(
+      "This Word file is larger than your limit of 20 MB. Compress or remove its images, or split it into smaller files.",
+    );
+    expect(fileTooLargeMessage("csv", 50_000_000)).toBe(
+      "This CSV file is larger than your limit of 50 MB. Split it into smaller files.",
+    );
+  });
+
+  it("tells a file from pasted text when the request is too large to send", () => {
+    const request = {
+      title: "Big",
+      sourceKind: "text" as const,
+      blocks: [{ type: "paragraph" as const, text: "x".repeat(5_000_000) }],
+    };
+    expect(() => checkRequestSize(request)).toThrow(/Split it into smaller files.$/);
+    expect(() => checkRequestSize(request, "text")).toThrow(/Paste it in smaller parts.$/);
   });
 });

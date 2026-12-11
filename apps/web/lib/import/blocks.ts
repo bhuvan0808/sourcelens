@@ -231,21 +231,35 @@ export function textToBlocks(text: string): DocBlock[] {
   return writer.done();
 }
 
+/** What is being imported: a file, or text pasted into the box. The next step differs. */
+export type ImportSubject = "file" | "text";
+
+const NO_TEXT: Record<ImportSubject, string> = {
+  file: "This file has no text SourceLens can read. Try another file, or paste the text.",
+  text: "There is nothing to read in what you pasted. Paste the text again, or add it as a file.",
+};
+
+const TOO_LONG: Record<ImportSubject, { name: string; step: string }> = {
+  file: { name: "This file", step: "split it into smaller files" },
+  text: { name: "This text", step: "paste it in smaller parts" },
+};
+
 /**
  * The import-wide checks the API makes, made first: some text, at most 20,000 blocks and
- * 1,500,000 characters. Throws ImportFileError.
+ * 1,500,000 characters. Throws ImportFileError with the next step for a file or for pasted text.
  */
-export function checkImportBlocks(blocks: readonly DocBlock[], what = "This file"): void {
+export function checkImportBlocks(
+  blocks: readonly DocBlock[],
+  subject: ImportSubject = "file",
+): void {
   if (!blocks.some((block) => block.type !== "pagebreak")) {
-    throw new ImportFileError(
-      "empty",
-      `${what} has no text SourceLens can read. Try another file, or paste the text.`,
-    );
+    throw new ImportFileError("empty", NO_TEXT[subject]);
   }
   if (blocks.length > IMPORT_LIMITS.maxBlocks || blockChars(blocks) > IMPORT_LIMITS.maxChars) {
+    const { name, step } = TOO_LONG[subject];
     throw new ImportFileError(
       "too_large",
-      `${what} is too long for one document. Imports can hold up to ${IMPORT_LIMITS.maxChars.toLocaleString("en-GB")} characters: split it into smaller files.`,
+      `${name} is too long for one document. Imports can hold up to ${IMPORT_LIMITS.maxChars.toLocaleString("en-GB")} characters: ${step}.`,
     );
   }
 }

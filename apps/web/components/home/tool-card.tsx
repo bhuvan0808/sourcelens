@@ -4,10 +4,12 @@ import { youtubeVideoId } from "@sourcelens/shared";
 import { cn } from "cn";
 import {
   ArrowRightIcon,
+  CircleAlertIcon,
   FileTextIcon,
   GlobeIcon,
   LayersIcon,
   ListChecksIcon,
+  LoaderCircleIcon,
   type LucideIcon,
   MessageCircleIcon,
   MonitorPlayIcon,
@@ -22,10 +24,12 @@ import {
   type ReactNode,
   type Ref,
   useCallback,
+  useEffect,
   useId,
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { type FileRejection, useDropzone } from "react-dropzone";
 
@@ -100,18 +104,25 @@ export interface ToolCardHandle {
 export interface ToolCardProps {
   tool: HomeTool;
   onToolChange: (tool: HomeTool) => void;
-  /** Accepted files, in the order they were dropped or picked. */
-  onFiles: (files: File[]) => void;
+  /**
+   * A drop or a pick: the accepted files, in order, and how many more were turned away for their
+   * type. Called for every drop, also when no file was accepted.
+   */
+  onFiles: (files: File[], refused: number) => void;
   /** The paste box was submitted (Enter or Start) in chat, summary, flashcards or slides. */
   onPaste: (value: string) => void;
   /** The instruction box was submitted in writer or research. */
   onInstruction: (text: string) => void;
-  /** Work is in progress: inputs stay readable, submit buttons are disabled. */
+  /** Work is in progress: inputs stay readable, submit buttons are off but keep focus. */
   busy?: boolean;
-  /** One line under the card, announced politely. */
+  /** While busy: the control of this card that started the work. Its button shows the spinner. */
+  pending?: "files" | "paste" | null;
+  /** Under the card, announced politely: what is happening now. */
   status?: ReactNode;
-  /** One line under the card, announced at once. Say what happened and what to do. */
+  /** Under the card, announced at once. Say what happened and what to do. */
   error?: ReactNode;
+  /** Under the card beside the status, announced at once: files of this drop that were refused. */
+  notice?: ReactNode;
   /** Everything is off (for example, while the session loads). */
   disabled?: boolean;
   /** A hint for the paste box from "?source=": its placeholder names the source. */
@@ -141,10 +152,30 @@ const TOOL_LINES: Record<HomeTool, ReactNode> = {
 };
 
 const PASTE_PLACEHOLDER: Record<PasteKind, string> = {
-  youtube: "Paste a YouTube link to start",
-  web: "Paste a web page address to start",
-  text: "Paste text to start",
+  youtube: "Paste a YouTube link to start…",
+  web: "Paste a web page address to start…",
+  text: "Paste text to start…",
 };
+
+/** A line under the card. The brand glow shows through there, so each line has its own surface. */
+const LINE_CLASS =
+  "inline-flex max-w-full items-start gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-left";
+
+const SPINNER_CLASS = "animate-spin motion-reduce:animate-none";
+
+function noSubscription() {
+  return () => {};
+}
+
+function hasAppleKeys(): boolean {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return /mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform ?? nav.platform ?? "");
+}
+
+/** True where paste is Command + V. False on the server, so the first paint says "Ctrl". */
+function useAppleKeys(): boolean {
+  return useSyncExternalStore(noSubscription, hasAppleKeys, () => false);
+}
 
 function InlineIcon({ icon: Icon }: { icon: LucideIcon }) {
   return (
@@ -159,7 +190,8 @@ function InlineIcon({ icon: Icon }: { icon: LucideIcon }) {
  * The home tool card (DESIGN.md section 7): pill tabs for the six tools, a line that names what
  * the tool does, then a dropzone beside a paste box (stacked on mobile). Presentational: the home
  * wires the handlers (components/import/home-tool-card.tsx). The brand glow sits behind the card,
- * never under its text.
+ * never under its text: the lines under the card (progress, an error, refused files) each sit on
+ * a solid surface of their own.
  */
 export function ToolCard({
   tool,
@@ -168,8 +200,10 @@ export function ToolCard({
   onPaste,
   onInstruction,
   busy = false,
+  pending = null,
   status,
   error,
+  notice,
   disabled = false,
   sourceHint = null,
   children,
@@ -179,18 +213,20 @@ export function ToolCard({
   const pasteRef = useRef<HTMLTextAreaElement>(null);
   const uploadRef = useRef<HTMLButtonElement>(null);
   const [value, setValue] = useState("");
-  const [rejected, setRejected] = useState<string | null>(null);
+  const appleKeys = useAppleKeys();
   const instruction = takesInstruction(tool);
   const kind = instruction ? null : detectPaste(value);
 
+  // Text typed before the page became interactive is in the box but not in state: read it once,
+  // so Start and the hint match what the person sees.
+  useEffect(() => {
+    const typed = pasteRef.current?.value;
+    if (typed) setValue(typed);
+  }, []);
+
   const onDrop = useCallback(
     (accepted: File[], rejections: FileRejection[]) => {
-      setRejected(
-        rejections.length > 0
-          ? `${rejections.length === 1 ? "One file was" : `${rejections.length} files were`} not added. Use ${HOME_FILE_TYPES_LABEL} files.`
-          : null,
-      );
-      if (accepted.length > 0) onFiles(accepted);
+      if (accepted.length > 0 || rejections.length > 0) onFiles(accepted, rejections.length);
     },
     [onFiles],
   );
@@ -228,13 +264,18 @@ export function ToolCard({
   };
 
   const chip = kind ? PASTE_CHIPS[kind] : null;
-  const placeholder = instruction
+  const label = instruction
     ? tool === "writer"
       ? "What should I write?"
       : "What should I research?"
+    : "Paste a link or text";
+  const placeholder = instruction
+    ? tool === "writer"
+      ? "Describe what to write…"
+      : "Describe what to research…"
     : sourceHint
       ? PASTE_PLACEHOLDER[sourceHint]
-      : "Paste a link or text to start";
+      : "Paste a link or text to start…";
 
   return (
     <div className="relative isolate">
@@ -288,14 +329,25 @@ export function ToolCard({
                 ) : (
                   <>
                     Drop a file or
+                    {/* Off while busy, but still focusable: a keyboard press keeps its place. */}
                     <Button
                       ref={uploadRef}
                       variant="outline"
                       onClick={open}
                       disabled={disabled || busy}
+                      focusableWhenDisabled
+                      aria-busy={pending === "files" || undefined}
                     >
                       Upload
-                      <UploadIcon aria-hidden="true" data-icon="inline-end" />
+                      {pending === "files" ? (
+                        <LoaderCircleIcon
+                          aria-hidden="true"
+                          data-icon="inline-end"
+                          className={SPINNER_CLASS}
+                        />
+                      ) : (
+                        <UploadIcon aria-hidden="true" data-icon="inline-end" />
+                      )}
                     </Button>
                   </>
                 )}
@@ -303,14 +355,17 @@ export function ToolCard({
               <p className="type-ui-sm text-muted-foreground">{HOME_FILE_TYPES_LABEL}</p>
             </div>
 
-            {/* Paste box, or the instruction box for writer and research. */}
-            <div className="flex min-h-44 flex-col gap-3 rounded-2xl border border-input bg-input-background p-4 transition-colors duration-150 focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+            {/* Paste box, or the instruction box for writer and research. The box draws the focus
+                ring for its text field only; the button inside it has a ring of its own. */}
+            <div className="flex min-h-44 flex-col gap-3 rounded-2xl border border-input bg-input-background p-4 transition-colors duration-150 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ring">
               <label htmlFor={`${ids}-paste`} className="sr-only">
-                {instruction ? placeholder : "Paste a link or text"}
+                {label}
               </label>
               <textarea
                 id={`${ids}-paste`}
                 ref={pasteRef}
+                name={instruction ? "instruction" : "source"}
+                autoComplete="off"
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
                 onKeyDown={onKeyDown}
@@ -333,17 +388,39 @@ export function ToolCard({
                       {chip.label}
                     </span>
                   ) : (
-                    <>
-                      <Kbd>Ctrl</Kbd>
+                    // A keyboard shortcut: not shown where the main pointer is a finger.
+                    <span className="flex flex-wrap items-center gap-1.5 pointer-coarse:hidden">
+                      {appleKeys ? (
+                        <Kbd>
+                          <span aria-hidden="true">⌘</span>
+                          <span className="sr-only">Command</span>
+                        </Kbd>
+                      ) : (
+                        <Kbd>Ctrl</Kbd>
+                      )}
                       <span aria-hidden="true">+</span>
                       <Kbd>V</Kbd>
                       <span>to paste text or links</span>
-                    </>
+                    </span>
                   )}
                 </p>
-                <Button size="sm" onClick={submit} disabled={disabled || busy || !value.trim()}>
+                <Button
+                  size="sm"
+                  onClick={submit}
+                  disabled={disabled || busy || !value.trim()}
+                  focusableWhenDisabled
+                  aria-busy={pending === "paste" || undefined}
+                >
                   {instruction ? (tool === "writer" ? "Write" : "Research") : "Start"}
-                  <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+                  {pending === "paste" ? (
+                    <LoaderCircleIcon
+                      aria-hidden="true"
+                      data-icon="inline-end"
+                      className={SPINNER_CLASS}
+                    />
+                  ) : (
+                    <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+                  )}
                 </Button>
               </div>
             </div>
@@ -353,20 +430,40 @@ export function ToolCard({
         </TabsContent>
       </Tabs>
 
-      <div className="mt-4 min-h-5 text-center type-ui-sm">
-        {error ? (
-          <p role="alert" className="text-foreground">
-            {error}
-          </p>
-        ) : rejected ? (
-          <p role="alert" className="text-foreground">
-            {rejected}
-          </p>
-        ) : (
-          <p role="status" aria-live="polite" className="text-muted-foreground">
-            {status}
-          </p>
-        )}
+      {/* What is happening (polite) and what went wrong (at once). The status region is always
+          in the page, so its changes are announced. A file name can be one long word: it wraps. */}
+      <div className="mt-4 flex min-h-8 flex-col items-center type-ui-sm wrap-anywhere">
+        <div role="status" aria-live="polite" className="flex max-w-full justify-center">
+          {status ? (
+            <p className={cn(LINE_CLASS, "text-foreground-soft")}>
+              {busy ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  className={cn("mt-px size-4 shrink-0 text-link", SPINNER_CLASS)}
+                />
+              ) : null}
+              <span className="min-w-0">{status}</span>
+            </p>
+          ) : null}
+        </div>
+        {error || notice ? (
+          <div className={cn("flex max-w-full flex-col items-center gap-2", status && "mt-2")}>
+            {error ? (
+              <p role="alert" className={cn(LINE_CLASS, "text-foreground")}>
+                {error}
+              </p>
+            ) : null}
+            {notice ? (
+              <p role="alert" className={cn(LINE_CLASS, "text-foreground")}>
+                <CircleAlertIcon
+                  aria-hidden="true"
+                  className="mt-px size-4 shrink-0 text-status-error"
+                />
+                <span className="min-w-0">{notice}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

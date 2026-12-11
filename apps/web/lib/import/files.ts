@@ -11,7 +11,13 @@ import {
   youtubeVideoId,
 } from "@sourcelens/shared";
 
-import { checkImportBlocks, ImportFileError, MAX_BODY_BYTES, textToBlocks } from "./blocks";
+import {
+  checkImportBlocks,
+  ImportFileError,
+  type ImportSubject,
+  MAX_BODY_BYTES,
+  textToBlocks,
+} from "./blocks";
 
 export type FileImportKind = "pdf" | TextSourceKind;
 
@@ -100,14 +106,28 @@ export interface ConvertedFile {
 }
 
 /** Checks the size of an import request body against the API's limit. */
-export function checkRequestSize(request: ImportTextRequest, what = "This file"): void {
+export function checkRequestSize(
+  request: ImportTextRequest,
+  subject: ImportSubject = "file",
+): void {
   const bytes = new TextEncoder().encode(JSON.stringify(request)).length;
   if (bytes > MAX_BODY_BYTES) {
     throw new ImportFileError(
       "too_large",
-      `${what} is too large to send in one piece. Split it into smaller files.`,
+      subject === "text"
+        ? "This text is too large to send in one piece. Paste it in smaller parts."
+        : "This file is too large to send in one piece. Split it into smaller files.",
     );
   }
+}
+
+/** A file over the plan's size limit: the limit (the unit never wraps away from it), then a way on. */
+export function fileTooLargeMessage(kind: TextSourceKind, maxBytes: number): string {
+  const step =
+    kind === "docx" || kind === "pptx"
+      ? "Compress or remove its images, or split it into smaller files."
+      : "Split it into smaller files.";
+  return `This ${KIND_LABELS[kind]} file is larger than your limit of ${Math.round(maxBytes / 1_000_000)}\u00A0MB. ${step}`;
 }
 
 /**
@@ -123,10 +143,7 @@ export async function convertFile(
     throw new ImportFileError("empty", "This file is empty. Choose another file.");
   }
   if (file.size > maxBytes) {
-    throw new ImportFileError(
-      "too_large",
-      `This ${KIND_LABELS[kind]} file is larger than your limit of ${Math.round(maxBytes / 1_000_000)} MB.`,
-    );
+    throw new ImportFileError("too_large", fileTooLargeMessage(kind, maxBytes));
   }
 
   let blocks: DocBlock[];
@@ -177,8 +194,8 @@ export async function convertFile(
 /** Pasted text as an import request: paragraphs, titled by its first line. */
 export function convertPastedText(text: string): ImportTextRequest {
   const blocks = textToBlocks(text);
-  checkImportBlocks(blocks, "This text");
+  checkImportBlocks(blocks, "text");
   const request: ImportTextRequest = { title: titleFromText(text), sourceKind: "text", blocks };
-  checkRequestSize(request, "This text");
+  checkRequestSize(request, "text");
   return request;
 }

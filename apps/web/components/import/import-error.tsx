@@ -9,9 +9,10 @@ import { AuthActionError, linkGoogle } from "@/lib/auth/client";
 import type { ImportErrorView } from "@/lib/import/messages";
 
 /**
- * An import error in words with an icon (no status colours yet, DESIGN.md section 2), then the
- * next action as a link-styled control: try again, open a page, or link a Google account.
- * Render it inside a `role="alert"` region.
+ * An import error in words with an icon in the error colour (DESIGN.md section 2), then the next
+ * action as a link-styled control: try again, review the free providers, open a page, or link a
+ * Google account. The icon stays on the first line of the text, however far the text wraps, and
+ * the action follows the last word. Render it inside a `role="alert"` region.
  */
 export function ImportErrorMessage({
   error,
@@ -24,9 +25,27 @@ export function ImportErrorMessage({
   const action = error.action;
 
   return (
-    <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-foreground">
-      <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0 text-status-error" />
-      <span>{linkError ?? error.message}</span>
+    <span className="inline-flex max-w-full items-start gap-2 text-left text-foreground">
+      <CircleAlertIcon aria-hidden="true" className="mt-px size-4 shrink-0 text-status-error" />
+      <span className="min-w-0">
+        {linkError ?? error.message}{" "}
+        <ImportErrorAction action={action} onRetry={onRetry} onLinkError={setLinkError} />
+      </span>
+    </span>
+  );
+}
+
+function ImportErrorAction({
+  action,
+  onRetry,
+  onLinkError,
+}: {
+  action: ImportErrorView["action"];
+  onRetry: () => void;
+  onLinkError: (message: string | null) => void;
+}) {
+  return (
+    <>
       {action?.kind === "retry" ? (
         <Button variant="link" size="xs" className="px-0" onClick={onRetry}>
           {action.label}
@@ -47,10 +66,10 @@ export function ImportErrorMessage({
           size="xs"
           className="px-0"
           onClick={() => {
-            setLinkError(null);
+            onLinkError(null);
             // Keeps the guest workspace: the callback links Google to this account.
             linkGoogle("/").catch((cause: unknown) => {
-              setLinkError(
+              onLinkError(
                 cause instanceof AuthActionError
                   ? cause.message
                   : "Google could not be linked. Try again.",
@@ -61,6 +80,6 @@ export function ImportErrorMessage({
           {action.label}
         </Button>
       ) : null}
-    </span>
+    </>
   );
 }

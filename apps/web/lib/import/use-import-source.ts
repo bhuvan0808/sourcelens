@@ -42,6 +42,25 @@ const ACCEPTED_TYPES = "PDF, Word, PowerPoint, text, Markdown, CSV or HTML";
 const NO_DOCUMENTS =
   "Add a document first. Drop a file or paste a link on the Chat tab, then try again.";
 
+const CONSENT_DECLINED =
+  "Nothing was sent. YouTube videos are transcribed by Google Gemini’s free tier, which needs your permission. Allow it to add this video, or paste the transcript as text.";
+
+/** Files the picker turned away for their type, in words. */
+function refusedMessage(count: number): string {
+  return `${count === 1 ? "One file was" : `${count} files were`} not added. Use ${ACCEPTED_TYPES} files.`;
+}
+
+/** What started the work in progress, so the control that was pressed can show it. */
+export type ImportActivity = "files" | "paste" | "instruction" | "samples";
+
+const ACTIVITY: Record<ImportContext, ImportActivity> = {
+  file: "files",
+  web: "paste",
+  youtube: "paste",
+  text: "paste",
+  samples: "samples",
+};
+
 export function workspaceHref(tool: ImportTool, documentId?: string | null): string {
   const params = new URLSearchParams();
   if (documentId) params.set("doc", documentId);
@@ -74,13 +93,21 @@ export interface ImportAdded {
 export interface ImportSource {
   /** Something is being added (or the workspace is opening). */
   busy: boolean;
+  /** While busy: what started it (files, the paste box, an instruction, the samples). */
+  busyWith: ImportActivity | null;
   /** One polite line: what is happening now. */
   status: string | null;
   /** What went wrong and what to do next. */
   error: ImportErrorView | null;
+  /**
+   * Files of the last drop that were turned away for their type, in words. It stands beside the
+   * progress of the files that were accepted, and the next action clears it.
+   */
+  rejected: string | null;
   /** With `stay`: what the last file import added; cleared when the next one starts. */
   added: ImportAdded | null;
-  importFiles: (files: File[]) => void;
+  /** `refused`: how many files of the same drop the picker turned away for their type. */
+  importFiles: (files: File[], refused?: number) => void;
   /** A YouTube video, a web page, or a link to a PDF. */
   importLink: (url: string) => void;
   importPastedText: (text: string) => void;
@@ -135,6 +162,8 @@ export function useImportSource({
   const [navigating, startNavigation] = useTransition();
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<ImportErrorView | null>(null);
+  const [rejected, setRejected] = useState<string | null>(null);
+  const [activity, setActivity] = useState<ImportActivity | null>(null);
   const [added, setAdded] = useState<ImportAdded | null>(null);
   const [consent, setConsent] = useState<{ url: string } | null>(null);
 
@@ -170,7 +199,9 @@ export function useImportSource({
   function run(context: ImportContext, work: Work, before?: () => void) {
     if (runningRef.current) return;
     lastRef.current = () => run(context, work, before);
+    // A new action: what the last one left on the line (an error, refused files) goes.
     setError(null);
+    setRejected(null);
     setAdded(null);
     try {
       before?.();
@@ -180,6 +211,7 @@ export function useImportSource({
     }
     runningRef.current = true;
     addedRef.current = 0;
+    setActivity(ACTIVITY[context]);
     setWorking(true);
     void (async () => {
       try {
@@ -208,8 +240,21 @@ export function useImportSource({
     })();
   }
 
-  function importFiles(files: File[]) {
-    if (files.length === 0) return;
+  function importFiles(files: File[], refused = 0) {
+    if (runningRef.current || (files.length === 0 && refused === 0)) return;
+    if (files.length === 0) {
+      // Nothing to add: the drop still replaces what the last action left on the line.
+      setError(null);
+      setAdded(null);
+      setRejected(refusedMessage(refused));
+      return;
+    }
+    importAccepted(files);
+    // After `run`, which clears the line: the refusal stands beside this drop's progress.
+    if (refused > 0) setRejected(refusedMessage(refused));
+  }
+
+  function importAccepted(files: File[]) {
     run(
       "file",
       async () => {
@@ -317,7 +362,9 @@ export function useImportSource({
     if (!instruction || runningRef.current) return;
     lastRef.current = () => startInstruction(instructionTool, text);
     setError(null);
+    setRejected(null);
     runningRef.current = true;
+    setActivity("instruction");
     setWorking(true);
     setStatus("Checking your documents…");
     void (async () => {
@@ -366,7 +413,7 @@ export function useImportSource({
     });
   }
 
-  // ---------- YouTube consent (DECISIONS.md 3.7: Gemini's free tier needs its own consent) ----------
+  // ---------- YouTube consent (DECISIONS.md 3.7: Gemini’s free tier needs its own consent) ----------
 
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings,
@@ -382,10 +429,21 @@ export function useImportSource({
     },
   });
 
-  const declined: ImportErrorView = {
-    message:
-      "Nothing was sent. YouTube videos are transcribed by Google Gemini's free tier, which needs your permission. Allow it to add this video, or paste the transcript as text.",
-    action: null,
+  /**
+   * "Not now": say that nothing was sent and offer the way back. "Review free providers" opens
+   * the dialog again for the same video, with no request in between.
+   */
+  const decline = (url: string | undefined) => {
+    if (url) {
+      lastRef.current = () => {
+        setError(null);
+        setConsent({ url });
+      };
+    }
+    setError({
+      message: CONSENT_DECLINED,
+      action: url ? { kind: "retry", label: "Review free providers" } : null,
+    });
   };
 
   const consentDialog: ImportConsentDialogProps = {
@@ -394,12 +452,12 @@ export function useImportSource({
       if (open) return;
       setConsent(null);
       allowMutation.reset();
-      setError(declined);
+      decline(consent?.url);
     },
     settings: settingsQuery.data,
     settingsError: settingsQuery.error,
     onRetrySettings: () => void settingsQuery.refetch(),
-    lead: "Reading a YouTube video sends its address to Google Gemini's free tier, which writes the transcript. Nothing has been sent yet.",
+    lead: "Reading a YouTube video sends its address to Google Gemini’s free tier, which writes the transcript. Nothing has been sent yet.",
     initialGemini: true,
     onAllow: (body) => {
       const url = consent?.url;
@@ -409,7 +467,7 @@ export function useImportSource({
           allowMutation.reset();
           if (!url) return;
           if (body.allowGeminiFree) importYoutubeLink(url, true);
-          else setError(declined);
+          else decline(url);
         },
       });
     },
@@ -428,10 +486,13 @@ export function useImportSource({
     return () => window.removeEventListener("beforeunload", warn);
   }, [working]);
 
+  const busy = working || navigating;
   return {
-    busy: working || navigating,
+    busy,
+    busyWith: busy ? activity : null,
     status,
     error,
+    rejected,
     added,
     importFiles,
     importLink,
@@ -440,7 +501,10 @@ export function useImportSource({
     startInstruction,
     addSamples,
     retry: () => lastRef.current?.(),
-    clearError: () => setError(null),
+    clearError: () => {
+      setError(null);
+      setRejected(null);
+    },
     consentDialog,
   };
 }

@@ -1,7 +1,13 @@
 "use client";
 
 import { cn } from "cn";
-import { ArrowRightIcon, PlusIcon, UploadIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  CircleAlertIcon,
+  LoaderCircleIcon,
+  PlusIcon,
+  UploadIcon,
+} from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { type FileRejection, useDropzone } from "react-dropzone";
 
@@ -21,6 +27,8 @@ import { AuthActionError } from "@/lib/auth/client";
 import { useOptionalViewer } from "@/lib/auth/viewer-context";
 import { classifyPaste } from "@/lib/import/files";
 import { useImportSource } from "@/lib/import/use-import-source";
+
+const SPINNER_CLASS = "animate-spin motion-reduce:animate-none";
 
 const PASTE_LABELS = {
   youtube: "YouTube video",
@@ -73,7 +81,6 @@ function ImportBox({
   const viewer = useOptionalViewer();
   const captchaRef = useRef<GuestCaptchaHandle>(null);
   const [value, setValue] = useState("");
-  const [rejected, setRejected] = useState<string | null>(null);
 
   const importer = useImportSource({
     tool: "chat",
@@ -94,13 +101,9 @@ function ImportBox({
     onBusyChange(busy);
   }, [busy, onBusyChange]);
 
+  // The importer shows the accepted files' progress and, beside it, how many were refused.
   const onDrop = (accepted: File[], rejections: FileRejection[]) => {
-    setRejected(
-      rejections.length > 0
-        ? `${rejections.length === 1 ? "One file was" : `${rejections.length} files were`} not added. Use ${HOME_FILE_TYPES_LABEL} files.`
-        : null,
-    );
-    if (accepted.length > 0) importer.importFiles(accepted);
+    importer.importFiles(accepted, rejections.length);
   };
 
   const { getRootProps, getInputProps, open, isDragActive } = useDropzone({
@@ -143,9 +146,24 @@ function ImportBox({
           ) : (
             <>
               Drop a file or
-              <Button variant="outline" onClick={open} disabled={busy}>
+              {/* Off while busy, but still focusable: a keyboard press keeps its place. */}
+              <Button
+                variant="outline"
+                onClick={open}
+                disabled={busy}
+                focusableWhenDisabled
+                aria-busy={importer.busyWith === "files" || undefined}
+              >
                 Upload
-                <UploadIcon aria-hidden="true" data-icon="inline-end" />
+                {importer.busyWith === "files" ? (
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    data-icon="inline-end"
+                    className={SPINNER_CLASS}
+                  />
+                ) : (
+                  <UploadIcon aria-hidden="true" data-icon="inline-end" />
+                )}
               </Button>
             </>
           )}
@@ -153,16 +171,19 @@ function ImportBox({
         <p className="type-ui-sm text-muted-foreground">{HOME_FILE_TYPES_LABEL}</p>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-input bg-input-background p-4 transition-colors duration-150 focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+      {/* The box draws the focus ring for its text field only; "Add" has a ring of its own. */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-input bg-input-background p-4 transition-colors duration-150 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ring">
         <label htmlFor={`${ids}-paste`} className="sr-only">
           Paste a link or text
         </label>
         <textarea
           id={`${ids}-paste`}
+          name="source"
+          autoComplete="off"
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Paste a link or text"
+          placeholder="Paste a link or text…"
           rows={3}
           aria-describedby={`${ids}-hint`}
           className="min-h-16 w-full resize-none bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-none pointer-fine:text-sm"
@@ -171,29 +192,63 @@ function ImportBox({
           <p id={`${ids}-hint`} className="min-w-0 flex-1 type-ui-sm text-muted-foreground">
             {kind ? PASTE_LABELS[kind] : "Enter adds it; Shift+Enter starts a new line."}
           </p>
-          <Button size="sm" onClick={submit} disabled={busy || !value.trim()}>
+          <Button
+            size="sm"
+            onClick={submit}
+            disabled={busy || !value.trim()}
+            focusableWhenDisabled
+            aria-busy={importer.busyWith === "paste" || undefined}
+          >
             Add
-            <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+            {importer.busyWith === "paste" ? (
+              <LoaderCircleIcon
+                aria-hidden="true"
+                data-icon="inline-end"
+                className={SPINNER_CLASS}
+              />
+            ) : (
+              <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+            )}
           </Button>
         </div>
       </div>
 
       {viewer ? null : <GuestCaptcha ref={captchaRef} />}
 
-      <div className="min-h-5 type-ui-sm">
-        {importer.error ? (
-          <p role="alert">
-            <ImportErrorMessage error={importer.error} onRetry={importer.retry} />
-          </p>
-        ) : rejected ? (
-          <p role="alert" className="text-foreground">
-            {rejected}
-          </p>
-        ) : (
-          <p role="status" aria-live="polite" className="text-muted-foreground">
-            {importer.status}
-          </p>
-        )}
+      {/* What is happening (polite) and what went wrong (at once). The status region is always
+          in the page, so its changes are announced. A file name can be one long word: it wraps. */}
+      <div className="flex min-h-5 flex-col type-ui-sm wrap-anywhere">
+        <p role="status" aria-live="polite" className="flex items-start gap-2 text-foreground-soft">
+          {importer.status ? (
+            <>
+              {busy ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  className={cn("mt-px size-4 shrink-0 text-link", SPINNER_CLASS)}
+                />
+              ) : null}
+              <span className="min-w-0">{importer.status}</span>
+            </>
+          ) : null}
+        </p>
+        {importer.error || importer.rejected ? (
+          <div className={cn("flex flex-col gap-2", importer.status && "mt-2")}>
+            {importer.error ? (
+              <p role="alert">
+                <ImportErrorMessage error={importer.error} onRetry={importer.retry} />
+              </p>
+            ) : null}
+            {importer.rejected ? (
+              <p role="alert" className="flex items-start gap-2 text-foreground">
+                <CircleAlertIcon
+                  aria-hidden="true"
+                  className="mt-px size-4 shrink-0 text-status-error"
+                />
+                <span className="min-w-0">{importer.rejected}</span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <FreeProviderConsentDialog {...importer.consentDialog} />

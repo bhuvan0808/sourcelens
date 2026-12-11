@@ -31,10 +31,20 @@ const NEXT_STEP: Record<ImportContext, string> = {
   samples: "Try again in a minute.",
 };
 
-function withStep(message: string, context: ImportContext): string {
+/**
+ * When the reader itself is down, busy, out of time or not offered in the person's region. For a
+ * video the fault is then not this video, so "try another video" would send the person to the
+ * same wall: the transcript as text is the step that works.
+ */
+const UNAVAILABLE_STEP: Record<ImportContext, string> = {
+  ...NEXT_STEP,
+  youtube: "You can paste the transcript as text instead.",
+};
+
+function withStep(message: string, step: string): string {
   const trimmed = message.trim();
   const sentence = /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-  return `${sentence} ${NEXT_STEP[context]}`;
+  return `${sentence} ${step}`;
 }
 
 export function describeImportError(
@@ -100,15 +110,17 @@ export function describeImportError(
     case "budget_reached":
       return { message: pausedMessage(error.pausedReason), action: null };
     case "fallback_consent_required":
+      // The home and the library open the consent dialog themselves; this is what is left when
+      // the answer comes back a second time.
       return {
         message:
-          "YouTube videos are transcribed by Google Gemini's free tier, which needs your permission first. Allow it to add this video, or paste the transcript as text.",
-        action: null,
+          "YouTube videos are transcribed by Google Gemini’s free tier, which needs your permission first. Allow it to add this video, or paste the transcript as text.",
+        action: { kind: "link", label: "Review free providers", href: "/account#providers-title" },
       };
     case "too_large":
       return {
         message: error.message.trim()
-          ? withStep(error.message, context === "file" ? "file" : context)
+          ? withStep(error.message, NEXT_STEP[context])
           : "This is too large to add as one document. Split it into smaller parts.",
         action: null,
       };
@@ -117,13 +129,16 @@ export function describeImportError(
     case "not_found":
     case "conflict":
       return {
-        message: withStep(error.message || "This could not be added.", context),
+        message: withStep(error.message || "This could not be added.", NEXT_STEP[context]),
         action: null,
       };
     case "provider_unavailable":
     case "deadline_exceeded":
       return {
-        message: withStep(error.message || "This could not be read right now.", context),
+        message: withStep(
+          error.message || "This could not be read right now.",
+          UNAVAILABLE_STEP[context],
+        ),
         action: error.retryable ? retry : null,
       };
     default:
