@@ -454,7 +454,8 @@ documentsRouter.post("/documents/:id/brief", async (req, res) => {
   const doc = await getDocument(db, documentId);
   if (!doc) throw notFound();
   if (doc.is_sample) {
-    throw new HttpError("conflict", "Sample documents come with their brief.");
+    // Samples are indexed without a brief (jobs/ingest.ts), and the workspace says so.
+    throw new HttpError("conflict", "Sample documents come without a brief.");
   }
   const versionId = doc.active_version_id;
   if (!versionId) throw new HttpError("conflict", "This document is still being indexed.");
