@@ -4,6 +4,7 @@ import { PLAN_LIMITS } from "@sourcelens/shared";
 import {
   ChevronDownIcon,
   LibraryIcon,
+  LoaderCircleIcon,
   LogOutIcon,
   ReceiptIcon,
   ShieldCheckIcon,
@@ -53,7 +54,9 @@ function initialOf(label: string): string {
 /**
  * The account menu at the right of the top bar: an initial avatar (a "Guest" badge for guests),
  * who is signed in, Library, Receipts, Account, "Keep your workspace: link Google" for guests, and
- * Sign out. A guest is asked to confirm, because a guest session cannot be resumed.
+ * Sign out. A guest is asked to confirm, because a guest session cannot be resumed: for a guest
+ * the item reads "Sign out…" (it opens the dialog), and the dialog's button keeps its label and
+ * shows a spinner while the session ends.
  */
 export function UserMenu() {
   const viewer = useViewer();
@@ -142,7 +145,7 @@ export function UserMenu() {
           )}
           <DropdownMenuItem onClick={handleSignOut} disabled={pending}>
             <LogOutIcon aria-hidden="true" className="text-muted-foreground" />
-            {pending ? "Signing out" : "Sign out"}
+            {viewer.isGuest ? "Sign out…" : pending ? "Signing out…" : "Sign out"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -162,12 +165,21 @@ export function UserMenu() {
             <AlertDialogAction
               variant="destructive"
               disabled={pending}
+              aria-busy={pending || undefined}
               onClick={() => {
                 void signOut();
               }}
             >
-              <LogOutIcon aria-hidden="true" data-icon="inline-start" />
-              {pending ? "Signing out" : "Sign out"}
+              {pending ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  data-icon="inline-start"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <LogOutIcon aria-hidden="true" data-icon="inline-start" />
+              )}
+              Sign out
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

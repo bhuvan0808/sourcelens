@@ -2,7 +2,7 @@ import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "cn";
 import type * as React from "react";
 
-/** DESIGN.md section 6: white, 1 px input border, 10 px radius, 40 px high; 16 px text on touch so iOS does not zoom. */
+/** DESIGN.md section 6: the `input-background` fill, 1 px input border, 10 px radius, 40 px high (44 px on coarse pointers); 16 px text on touch so iOS does not zoom. */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <InputPrimitive

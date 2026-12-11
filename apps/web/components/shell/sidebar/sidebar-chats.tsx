@@ -32,7 +32,7 @@ export function SidebarChats({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <SidebarSection id="sidebar-chats" title="Chats" icon={MessageCircleIcon}>
       {query.isPending ? (
-        <SidebarNote>Loading chats</SidebarNote>
+        <SidebarNote>Loading chats…</SidebarNote>
       ) : query.isError ? (
         <SidebarNote>Chats could not be loaded.</SidebarNote>
       ) : chats.length === 0 ? (

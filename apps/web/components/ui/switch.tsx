@@ -3,7 +3,10 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { cn } from "cn";
 
-/** A rounded track with a white thumb. On is the primary fill; off is the strong border colour. */
+/**
+ * A rounded track with a white thumb. On is the primary fill; off is the strong border colour.
+ * The hit area is 60 by 40 px, 44 px tall on coarse pointers.
+ */
 function Switch({
   className,
   size = "default",
@@ -16,7 +19,7 @@ function Switch({
       data-slot="switch"
       data-size={size}
       className={cn(
-        "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center rounded-full after:absolute after:-inset-x-3 after:-inset-y-2.5 data-[size=default]:h-5 data-[size=default]:w-9 data-[size=sm]:h-4 data-[size=sm]:w-7 data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center rounded-full after:absolute after:-inset-x-3 after:-inset-y-2.5 pointer-coarse:after:-inset-y-3 data-[size=default]:h-5 data-[size=default]:w-9 data-[size=sm]:h-4 data-[size=sm]:w-7 data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
       {...props}

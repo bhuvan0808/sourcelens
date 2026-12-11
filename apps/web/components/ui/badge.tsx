@@ -5,8 +5,8 @@ import { cn } from "cn";
 
 /**
  * A small rounded chip (DESIGN.md section 6): 12 px medium. `default` is primary-soft,
- * `secondary` raised, `outline` a strong border only. The status variants are neutral until the
- * owner approves status colours (globals.css "Status"): pair every one with words or an icon.
+ * `secondary` raised, `outline` a strong border only. The status variants use the approved status
+ * colours (DESIGN.md section 2; globals.css "Status"): pair every one with words or an icon.
  * `citation` is coral with night text: only for evidence (a cited count, the one "found" badge).
  */
 const badgeVariants = cva(

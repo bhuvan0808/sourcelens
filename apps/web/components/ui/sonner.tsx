@@ -12,8 +12,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
  * DESIGN.md section 6: raised surface, strong border, 12 px radius, one at a time. Confirmations
- * and undo only; anything the user must act on is shown inline. Status icons use the neutral
- * status tokens (no status colours until the owner approves them).
+ * and undo only; anything the user must act on is shown inline. Status icons use the approved
+ * status colours (DESIGN.md section 2), always beside the toast's words.
  */
 function Toaster({ ...props }: ToasterProps) {
   return (

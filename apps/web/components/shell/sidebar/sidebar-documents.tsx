@@ -171,7 +171,7 @@ export function SidebarDocuments({ onNavigate }: { onNavigate?: () => void }) {
 
   let body: ReactNode;
   if (documentsQuery.isPending) {
-    body = <SidebarNote>Loading documents</SidebarNote>;
+    body = <SidebarNote>Loading documents…</SidebarNote>;
   } else if (documentsQuery.isError) {
     body = <SidebarNote>Documents could not be loaded.</SidebarNote>;
   } else if (folders.length === 0) {

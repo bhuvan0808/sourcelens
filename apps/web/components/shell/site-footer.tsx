@@ -49,8 +49,9 @@ const COLUMNS: ReadonlyArray<{ title: string; links: readonly FooterLink[] }> = 
   },
 ];
 
+/** At least 24 px tall, and 44 by 44 px on coarse pointers. Each row was already 24 px (its line box). */
 const LINK_CLASS =
-  "inline-flex items-center rounded-sm type-ui text-muted-foreground hover:text-foreground hover:underline hover:decoration-1 hover:underline-offset-3 pointer-coarse:min-h-11";
+  "inline-flex min-h-6 items-center rounded-sm type-ui text-muted-foreground hover:text-foreground hover:underline hover:decoration-1 hover:underline-offset-3 pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 function FooterAnchor({ link }: { link: FooterLink }) {
   if (link.kind === "external") {
@@ -99,7 +100,7 @@ export function SiteFooter() {
               <h2 className="type-label text-foreground">{column.title}</h2>
               <ul className="mt-3 flex flex-col gap-2.5">
                 {column.links.map((link) => (
-                  <li key={link.href}>
+                  <li key={link.href} className="flex">
                     <FooterAnchor link={link} />
                   </li>
                 ))}

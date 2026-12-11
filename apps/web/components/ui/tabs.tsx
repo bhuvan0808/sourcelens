@@ -9,7 +9,7 @@ import { cn } from "cn";
  * - `pills`: rounded-full triggers with an icon and a label; the active one is primary fill with
  *   white text. The home tool card uses it.
  * - `line` (the default): text tabs on a hairline with a 2 px primary bar under the active tab.
- * - `segmented`: a muted well with the active tab raised onto white.
+ * - `segmented`: a muted well; the active tab is filled with `primary-soft`.
  */
 function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive.Root.Props) {
   return (

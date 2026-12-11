@@ -3,7 +3,7 @@
 import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 /**
  * One sidebar row (DESIGN.md section 6, "Sidebar items"): 36 px (44 px on touch), 8 px radius, a
@@ -51,7 +51,12 @@ export function SidebarItem({
   );
 }
 
-/** A group of rows under a small sentence-case heading (no landmark, so the sidebar stays one nav). */
+/**
+ * A group of rows under a small sentence-case title. The title is the group's name
+ * (`role="group"`), not a heading: the sidebar comes before `main`, so an `h2` here would put four
+ * headings ahead of every page's `h1`. No landmark either, so the sidebar stays one nav. The label
+ * id comes from `useId`, because the docked sidebar and the mobile sheet can both be in the page.
+ */
 export function SidebarSection({
   title,
   icon: Icon,
@@ -61,18 +66,21 @@ export function SidebarSection({
 }: {
   title: string;
   icon?: LucideIcon;
-  /** A small control on the right of the heading (for example "New folder"). */
+  /** A small control on the right of the title (for example "New folder"). */
   action?: ReactNode;
   children: ReactNode;
+  /** A stable name for the section, exposed as `data-section`. */
   id: string;
 }) {
+  const labelId = useId();
   return (
-    <div className="flex flex-col gap-0.5">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls; this groups links.
+    <div role="group" aria-labelledby={labelId} data-section={id} className="flex flex-col gap-0.5">
       <div className="flex h-8 items-center gap-2 px-2.5">
         {Icon && <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
-        <h2 id={id} className="min-w-0 flex-1 truncate type-label text-muted-foreground">
+        <p id={labelId} className="min-w-0 flex-1 truncate type-label text-muted-foreground">
           {title}
-        </h2>
+        </p>
         {action}
       </div>
       {children}
