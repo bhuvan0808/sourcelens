@@ -32,11 +32,11 @@ export function budgetCopy(
               tone: "caution",
               title: "Free providers are answering your questions",
               detail:
-                "You have used today's paid questions, so the free providers you allowed write and check your answers until 00:00 UTC. Each answer names the provider that wrote it and the one that checked it.",
+                "You have used today’s paid questions, so the free providers you allowed write and check your answers until 00:00 UTC. Each answer names the provider that wrote it and the one that checked it.",
             }
           : {
               tone: "caution",
-              title: "You have used today's paid questions",
+              title: "You have used today’s paid questions",
               detail:
                 "Asking resumes at 00:00 UTC, or allow free providers below to keep asking now. Reading and deleting still work.",
             };

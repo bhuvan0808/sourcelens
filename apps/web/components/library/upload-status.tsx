@@ -88,7 +88,7 @@ function ProgressView({ state, upload }: { state: Step<"uploading">; upload: Lib
     <div className="flex flex-col gap-3">
       <Progress value={loaded} min={0} max={Math.max(total, 1)} aria-valuetext={amount}>
         <ProgressLabel className="min-w-0 flex-1">
-          {label} <FileName>{file.name}</FileName>
+          {label} <FileName>{file.name}</FileName>…
         </ProgressLabel>
         <span className="ml-auto type-meta text-muted-foreground">{amount}</span>
       </Progress>
@@ -171,7 +171,7 @@ function ConflictQuestion({ state, upload }: { state: Step<"conflict">; upload: 
       <InlineError error={state.error} title={uploadErrorTitle(state.error)} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={upload.replaceInFlight} disabled={state.cancelling}>
-          {state.cancelling ? `Cancelling ${pending}` : `Cancel ${pending} and upload this file`}
+          {state.cancelling ? `Cancelling ${pending}…` : `Cancel ${pending} and upload this file`}
         </Button>
         <Button
           variant="link"
@@ -211,13 +211,16 @@ function Result({
 
 function DoneView({ state, upload }: { state: Step<"done">; upload: LibraryUpload }) {
   const { target } = state;
+  // In a document's own row the title is right above, so the sentence does not repeat it.
+  const ofTitle =
+    target.kind === "version" && state.origin.kind !== "row" ? ` of ${target.title}` : "";
   if (state.outcome === "identical") {
     return (
       <Result tone="neutral" icon={InfoIcon} onDismiss={upload.dismiss}>
         <span className="block">Identical to the current version. Nothing was re-indexed.</span>
         <span className="mt-1 block type-meta text-muted-foreground wrap-anywhere">
           {state.file.name} matches v{state.versionNo}
-          {target.kind === "version" ? ` of ${target.title}` : ""}
+          {ofTitle}
         </span>
       </Result>
     );
@@ -226,8 +229,8 @@ function DoneView({ state, upload }: { state: Step<"done">; upload: LibraryUploa
     <Result tone="verified" icon={CircleCheckIcon} onDismiss={upload.dismiss}>
       {target.kind === "version" ? (
         <>
-          <FileName>{state.file.name}</FileName> was uploaded as v{state.versionNo} of{" "}
-          {target.title}. Indexing has started
+          <FileName>{state.file.name}</FileName> was uploaded as v{state.versionNo}
+          {ofTitle}. Indexing has started
           {target.activeVersionNo !== null
             ? `; v${target.activeVersionNo} keeps answering until v${state.versionNo} is ready.`
             : "."}
@@ -289,7 +292,7 @@ export function UploadStatus({
     case "checking":
       body = (
         <StatusLine tone="neutral" icon={HourglassIcon}>
-          Checking <FileName>{state.file.name}</FileName>
+          Checking <FileName>{state.file.name}</FileName>…
         </StatusLine>
       );
       break;

@@ -1,6 +1,9 @@
 /**
  * Formatting for the interface. British English, UTC for every date and time so that what the
  * server recorded and what the person sees never disagree. Pure functions; safe on server and client.
+ *
+ * A date, a time with its zone and a size with its unit are joined by no-break spaces, so a line
+ * never wraps inside "10 Dec 2026", "14:02 UTC" or "135.5 KB".
  */
 
 type DateInput = string | number | Date;
@@ -20,19 +23,22 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+/** No-break space: keeps a number with its unit, and the parts of a date, on one line. */
+const NBSP = "\u00a0";
+
 function toDate(value: DateInput): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-/** "9 Dec 2026" (UTC). */
+/** "9 Dec 2026" (UTC), which does not wrap. */
 export function formatDate(value: DateInput): string {
-  return DATE.format(toDate(value));
+  return DATE.format(toDate(value)).replaceAll(" ", NBSP);
 }
 
-/** "9 Dec 2026, 14:02 UTC". */
+/** "9 Dec 2026, 14:02 UTC". It can wrap after the comma only. */
 export function formatDateTime(value: DateInput): string {
   const date = toDate(value);
-  return `${DATE.format(date)}, ${TIME.format(date)} UTC`;
+  return `${formatDate(date)}, ${TIME.format(date)}${NBSP}UTC`;
 }
 
 /** "1,204": a whole number with thousands separators. */
@@ -57,10 +63,11 @@ const MIB = 1024 * 1024;
 /**
  * "850 KB", "4.2 MB", "50 MB". Decimal units, except that a whole number of mebibytes (limits
  * such as 150 MiB) is shown in binary units so it reads as the round figure it was set as.
+ * The number and its unit do not wrap apart.
  */
 export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "0 bytes";
-  if (bytes < 1000) return pluralize(Math.round(bytes), "byte");
+  if (!Number.isFinite(bytes) || bytes < 0) return `0${NBSP}bytes`;
+  if (bytes < 1000) return pluralize(Math.round(bytes), "byte").replace(" ", NBSP);
   const base = bytes % MIB === 0 ? 1024 : 1000;
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / base;
@@ -70,7 +77,7 @@ export function formatBytes(bytes: number): string {
     value /= base;
     unit += 1;
   }
-  return `${ONE_DECIMAL.format(value)} ${units[unit]}`;
+  return `${ONE_DECIMAL.format(value)}${NBSP}${units[unit]}`;
 }
 
 /** "8.2 s", "1 min 4 s", "1 h 12 min". */

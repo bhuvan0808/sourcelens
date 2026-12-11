@@ -2,7 +2,6 @@
 
 import type { DocumentSummary, Folder, VersionSummary } from "@sourcelens/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { cn } from "cn";
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -18,7 +17,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 import { MonoMeta } from "@/components/common/mono-meta";
 import { MoveToFolderSubmenu } from "@/components/folders/folder-menus";
@@ -88,9 +87,16 @@ function ReadyChip({ active }: { active: VersionSummary }) {
   );
 }
 
-function Detail({ children }: { children: ReactNode }) {
-  return <p className="type-ui-sm text-muted-foreground">{children}</p>;
+function Detail({ children, id }: { children: ReactNode; id?: string }) {
+  return (
+    <p id={id} className="type-ui-sm text-muted-foreground">
+      {children}
+    </p>
+  );
 }
+
+/** Why Retry is off while another upload runs: said in words, for touch and screen readers too. */
+const BUSY_HINT = "Finish the current upload first.";
 
 /** A failed version: the reason in plain words, then Retry (or a different file) and Remove. */
 function Failure({
@@ -113,6 +119,7 @@ function Failure({
   removing?: boolean;
 }) {
   const reason = failureReason(version.errorCode, plan, version.pageCount);
+  const busyHintId = useId();
   return (
     <div className="flex flex-col items-start gap-1.5">
       <StatusChip icon={CircleAlertIcon}>{label}</StatusChip>
@@ -124,14 +131,15 @@ function Failure({
           onClick={onRetry}
           disabled={busy}
           focusableWhenDisabled
-          title={busy ? "Finish the current upload first" : undefined}
+          aria-describedby={busy ? busyHintId : undefined}
         >
           {reason.sameFileMayWork ? "Retry" : "Upload a different file"}
         </Button>
         <Button variant="link" size="sm" onClick={onRemove} disabled={removing}>
-          {removing ? "Removing" : removeLabel}
+          {removing ? "Removing…" : removeLabel}
         </Button>
       </div>
+      {busy && <Detail id={busyHintId}>{BUSY_HINT}</Detail>}
     </div>
   );
 }
@@ -173,10 +181,11 @@ function RowMenu({
           onNewFolder={onNewFolder}
         />
         {replaceable && (
-          <DropdownMenuItem disabled={busy} onClick={onReplace}>
-            <FileUpIcon aria-hidden="true" />
+          <DropdownMenuItem disabled={busy} onClick={onReplace} className="items-start">
+            {/* Two lines of text: the icon sits on the first, as in every other item. */}
+            <FileUpIcon aria-hidden="true" className="mt-0.5" />
             <span className="flex flex-col">
-              <span>Replace with a new version</span>
+              <span>Replace with a new version…</span>
               <span className="type-meta text-muted-foreground">
                 {busy ? "One upload at a time" : "From a PDF, for now"}
               </span>
@@ -186,7 +195,7 @@ function RowMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <Trash2Icon aria-hidden="true" />
-          Delete permanently
+          Delete permanently…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -225,6 +234,7 @@ export function DocumentRow({
   // Only PDFs take a new version from a file for now; other sources are imported again instead.
   const replaceable = canReplace(doc) && doc.sourceKind === "pdf";
   const titleId = `document-${doc.id}-title`;
+  const busyHintId = `document-${doc.id}-busy`;
 
   const removeVersion = useMutation({
     mutationFn: (version: VersionSummary) => cancelVersion(doc.id, version.id),
@@ -275,6 +285,7 @@ export function DocumentRow({
               onClick={() => onRetry(doc)}
               disabled={upload.busy}
               focusableWhenDisabled
+              aria-describedby={upload.busy ? busyHintId : undefined}
             >
               Retry
             </Button>
@@ -282,6 +293,7 @@ export function DocumentRow({
               Remove
             </Button>
           </div>
+          {upload.busy && <Detail id={busyHintId}>{BUSY_HINT}</Detail>}
         </div>
       ) : (
         <StatusChip icon={UploadIcon}>Uploading</StatusChip>
@@ -350,7 +362,7 @@ export function DocumentRow({
               onClick={() => removeVersion.mutate(phase.pending)}
               disabled={removeVersion.isPending}
             >
-              {removeVersion.isPending ? `Cancelling ${next}` : `Cancel ${next}`}
+              {removeVersion.isPending ? `Cancelling ${next}…` : `Cancel ${next}`}
             </Button>
           )}
         </div>
@@ -396,7 +408,7 @@ export function DocumentRow({
             {openable ? (
               <Link
                 href={workspaceHref(doc.id)}
-                className="rounded-sm text-foreground underline-offset-3 hover:text-link hover:underline"
+                className="rounded-sm py-1 text-foreground underline-offset-3 hover:text-link hover:underline pointer-coarse:py-3.5"
               >
                 {doc.title}
               </Link>
@@ -416,10 +428,13 @@ export function DocumentRow({
             shown && shown.byteSize > 0 && formatBytes(shown.byteSize),
             `Updated ${formatDate(doc.updatedAt)}`,
             folder && (
-              <span className="inline-flex items-center gap-1" key="folder">
-                <FolderIcon aria-hidden="true" className="size-3" />
+              <span
+                className="inline-flex max-w-full min-w-0 items-center gap-1 align-bottom"
+                key="folder"
+              >
+                <FolderIcon aria-hidden="true" className="size-3 shrink-0" />
                 <span className="sr-only">In the folder </span>
-                {folder.name}
+                <span className="truncate">{folder.name}</span>
               </span>
             ),
           ]}
@@ -432,11 +447,6 @@ export function DocumentRow({
       <div className="col-span-2 col-start-2 row-start-2 min-w-0 md:col-span-1 md:col-start-3 md:row-start-1 md:self-center">
         {status}
         <InlineError error={removeVersion.error} className="mt-2" />
-        <UploadStatus
-          upload={upload}
-          origin={{ kind: "row", documentId: doc.id }}
-          className={cn("mt-3 border-t border-border pt-3 empty:hidden")}
-        />
       </div>
 
       <div className="col-start-3 row-start-1 self-start md:col-start-4 md:self-center">
@@ -452,6 +462,14 @@ export function DocumentRow({
           />
         )}
       </div>
+
+      {/* This row's own upload (progress, a question, the result): a line of its own under the
+          title and status columns, where a long file name has room. */}
+      <UploadStatus
+        upload={upload}
+        origin={{ kind: "row", documentId: doc.id }}
+        className="col-span-2 col-start-2 min-w-0 border-t border-border pt-3 empty:hidden"
+      />
     </li>
   );
 }

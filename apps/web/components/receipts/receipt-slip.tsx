@@ -77,9 +77,13 @@ export function ReceiptSlip({
       <Rule variant="dashed" className="my-5" />
 
       <dl className="flex flex-col gap-1.5 type-meta">
-        <SlipLine label="Receipt">
-          <span className="break-all">{receipt.id}</span>
-        </SlipLine>
+        {/* The id is as wide as the slip, so it sits under its label and never wraps one character. */}
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-muted-foreground">Receipt</dt>
+          <dd translate="no" className="break-all text-foreground">
+            {receipt.id}
+          </dd>
+        </div>
         <SlipLine label="Kind">{kindLabel(kind)}</SlipLine>
         <SlipLine label="Status">
           <ReceiptStatus status={receipt.status} />

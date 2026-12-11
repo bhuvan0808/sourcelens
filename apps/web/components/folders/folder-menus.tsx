@@ -70,11 +70,11 @@ export function FolderMenu({
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem onClick={onRename}>
           <PencilIcon aria-hidden="true" />
-          Rename
+          Rename…
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <Trash2Icon aria-hidden="true" />
-          Delete folder
+          Delete folder…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -132,7 +132,7 @@ export function MoveToFolderItems({
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onNewFolder}>
             <FolderPlusIcon aria-hidden="true" />
-            New folder
+            New folder…
           </DropdownMenuItem>
         </>
       )}

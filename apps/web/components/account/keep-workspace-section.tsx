@@ -1,7 +1,7 @@
 "use client";
 
 import { PLAN_LIMITS } from "@sourcelens/shared";
-import { CircleAlertIcon, ShieldCheckIcon } from "lucide-react";
+import { CircleAlertIcon, LoaderCircleIcon, ShieldCheckIcon } from "lucide-react";
 import { useState } from "react";
 
 import { SettingsCard } from "@/components/account/settings-card";
@@ -45,8 +45,15 @@ export function KeepWorkspaceSection({ headingId }: { headingId: string }) {
           {formatCount(PLAN_LIMITS.user.maxDocuments)} documents instead of{" "}
           {formatCount(PLAN_LIMITS.guest.maxDocuments)}.
         </p>
-        <Button onClick={() => void link()} disabled={pending}>
-          {pending ? "Opening Google" : "Link a Google account"}
+        <Button onClick={() => void link()} disabled={pending} aria-busy={pending || undefined}>
+          {pending && (
+            <LoaderCircleIcon
+              aria-hidden="true"
+              data-icon="inline-start"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          )}
+          Link a Google account
         </Button>
         {error && (
           <p role="alert" className="flex items-start gap-1.5 type-ui-sm text-status-error">

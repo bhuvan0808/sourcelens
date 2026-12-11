@@ -46,7 +46,7 @@ function ReceiptRow({ receipt }: { receipt: Receipt }) {
           <h2 id={titleId} className="min-w-0 type-ui font-medium">
             <Link
               href={`/receipts/${encodeURIComponent(receipt.id)}`}
-              className="inline-flex min-h-6 items-center rounded-sm text-foreground underline-offset-3 hover:text-link hover:underline"
+              className="inline-flex min-h-6 items-center rounded-sm text-foreground underline-offset-3 hover:text-link hover:underline pointer-coarse:min-h-11"
             >
               {kindLabel(receipt.kind)}, {formatDateTime(receipt.requestedAt)}
             </Link>
@@ -141,7 +141,7 @@ export function ReceiptsScreen() {
       </EmptyState>
     );
   } else if (query.isPending) {
-    body = <LoadingRows rows={3} label="Loading your receipts" className="max-w-3xl" />;
+    body = <LoadingRows rows={3} label="Loading your receipts…" className="max-w-3xl" />;
   } else {
     body = <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   }

@@ -55,7 +55,7 @@ function LedgerRow({
 }
 
 function Hint({ children }: { children: ReactNode }) {
-  return <p className="type-ui-sm text-muted-foreground">{children}</p>;
+  return <p className="max-w-measure type-ui-sm text-muted-foreground">{children}</p>;
 }
 
 function UsageLedger({ usage }: { usage: Usage }) {
@@ -154,23 +154,25 @@ export function UsageSection({
       </>
     );
   } else if (isPending) {
-    body = <LoadingRows rows={3} label="Loading your usage" />;
+    body = <LoadingRows rows={3} label="Loading your usage…" />;
   } else {
     body = <ErrorState error={error} onRetry={onRetry} />;
   }
 
   return (
     <SettingsCard id="usage-title" title="Today" icon={GaugeIcon}>
-      <div className="flex max-w-measure flex-col gap-4">
+      {/* The ledger runs the width of the card, so its figures meet the card's right edge; only
+          the sentences keep to the reading width. */}
+      <div className="flex flex-col gap-4">
         {body}
         {isGuest && (
-          <p className="type-ui-sm text-muted-foreground">
+          <p className="max-w-measure type-ui-sm text-muted-foreground">
             Guest workspaces are deleted {PLAN_LIMITS.guest.workspaceDays} days after they were last
             used.{" "}
             {keepWorkspaceId && (
               <a
                 href={`#${keepWorkspaceId}`}
-                className="text-link underline decoration-1 underline-offset-3 hover:decoration-2"
+                className="rounded-sm py-1 text-link underline decoration-1 underline-offset-3 hover:decoration-2 pointer-coarse:py-3.5"
               >
                 Keep this one
               </a>

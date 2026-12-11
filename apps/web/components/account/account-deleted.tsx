@@ -70,7 +70,7 @@ export function AccountDeleted() {
             </StatusLine>
           ) : (
             <StatusLine tone="neutral" icon={HourglassIcon}>
-              Signing you out of this browser.
+              Signing you out of this browser…
             </StatusLine>
           )}
         </div>

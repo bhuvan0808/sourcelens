@@ -112,7 +112,7 @@ export function UploadPanel({
 
   let buttonHint: string | null = null;
   if (paused) buttonHint = "Uploads are paused.";
-  else if (!ready) buttonHint = "Loading your library.";
+  else if (!ready) buttonHint = "Loading your library…";
   else if (upload.busy || importing) buttonHint = "Finish the current upload first.";
 
   return (

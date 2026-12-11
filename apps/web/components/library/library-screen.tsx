@@ -3,7 +3,14 @@
 import { type DocumentSummary, type Folder, PLAN_LIMITS } from "@sourcelens/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { FilesIcon, FolderPlusIcon, SearchIcon, SearchXIcon, XIcon } from "lucide-react";
+import {
+  FilesIcon,
+  FolderPlusIcon,
+  LoaderCircleIcon,
+  SearchIcon,
+  SearchXIcon,
+  XIcon,
+} from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
@@ -82,8 +89,20 @@ function SampleOffer() {
           Use Add to bring in a file, a web page or a video, or try the sample document first.
         </p>
       </div>
-      <Button variant="outline" onClick={() => samples.mutate()} disabled={samples.isPending}>
-        {samples.isPending ? "Adding the sample" : "Try the sample document"}
+      <Button
+        variant="outline"
+        onClick={() => samples.mutate()}
+        disabled={samples.isPending}
+        aria-busy={samples.isPending || undefined}
+      >
+        {samples.isPending && (
+          <LoaderCircleIcon
+            aria-hidden="true"
+            data-icon="inline-start"
+            className="animate-spin motion-reduce:animate-none"
+          />
+        )}
+        Try the sample document
       </Button>
       <InlineError error={samples.error} />
       <p className="max-w-measure type-ui-sm text-muted-foreground">
@@ -158,7 +177,9 @@ export function LibraryScreen() {
     queryFn: ({ signal }) => getUsage({ signal }),
   });
   const foldersQuery = useFolders();
-  const dialogs = useFolderDialogs();
+  // After a folder is deleted its chip and menu are gone; focus goes to "New folder" instead.
+  const newFolderButton = useRef<HTMLButtonElement>(null);
+  const dialogs = useFolderDialogs({ returnFocus: newFolderButton });
 
   const upload = useLibraryUpload(viewer.isGuest);
   const documents = documentsQuery.data?.documents;
@@ -241,7 +262,7 @@ export function LibraryScreen() {
 
   let list: ReactNode;
   if (documentsQuery.isPending) {
-    list = <LoadingRows rows={3} label="Loading your documents" className="mt-2" />;
+    list = <LoadingRows rows={3} label="Loading your documents…" className="mt-2" />;
   } else if (!documents) {
     list = (
       <ErrorState
@@ -282,9 +303,10 @@ export function LibraryScreen() {
               <Input
                 id={searchId}
                 type="search"
+                name="q"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by title"
+                placeholder="Search by title…"
                 autoComplete="off"
                 className="pl-9"
               />
@@ -345,7 +367,12 @@ export function LibraryScreen() {
                 </li>
               )}
             </ul>
-            <Button variant="ghost" size="sm" onClick={() => dialogs.openCreate()}>
+            <Button
+              ref={newFolderButton}
+              variant="ghost"
+              size="sm"
+              onClick={() => dialogs.openCreate()}
+            >
               <FolderPlusIcon aria-hidden="true" data-icon="inline-start" />
               New folder
             </Button>
@@ -381,7 +408,7 @@ export function LibraryScreen() {
             >
               <SearchXIcon className="size-5" />
             </span>
-            <p className="type-ui text-foreground-soft">
+            <p className="max-w-full min-w-0 type-ui text-foreground-soft wrap-anywhere">
               {needle !== ""
                 ? `No documents match “${search.trim()}”${selectedFolder ? ` in ${selectedFolder.name}` : filter === UNFILED ? " among the unfiled ones" : ""}.`
                 : selectedFolder
@@ -455,7 +482,7 @@ export function LibraryScreen() {
       />
 
       <section aria-labelledby={listHeadingId} className="mt-10 flex flex-col gap-4">
-        <h2 id={listHeadingId} className="type-title text-foreground">
+        <h2 id={listHeadingId} className="min-w-0 type-title text-foreground wrap-anywhere">
           {selectedFolder ? selectedFolder.name : filter === UNFILED ? "Unfiled" : "Documents"}
         </h2>
         <div>{list}</div>

@@ -79,7 +79,7 @@ export function ProvidersSection({ usage }: { usage: Usage | undefined }) {
   const budget = usage ? budgetCopy(usage.budget.state, allowed, usage.budget.pausedReason) : null;
 
   let setting: string;
-  if (!data) setting = "Loading your setting.";
+  if (!data) setting = "Loading your setting…";
   else if (baseOn) {
     setting =
       "On. If the paid quota runs out, the free providers below may write and check answers. Each answer names its provider.";
@@ -94,7 +94,7 @@ export function ProvidersSection({ usage }: { usage: Usage | undefined }) {
     geminiSetting =
       "On. Google may use the text it receives to improve its products, and human reviewers may read it.";
   } else {
-    geminiSetting = "Off. Google Gemini's free tier is never used for your questions.";
+    geminiSetting = "Off. Google Gemini’s free tier is never used for your questions.";
   }
 
   const lines = data ? consentProviderLines(data.currentConsentVersion) : null;

@@ -108,9 +108,9 @@ function waitDetail(progress: IngestProgress): string | null {
     : "resumes by itself";
   switch (progress.waitReason) {
     case "embedding_quota":
-      return `Paused: the indexing service's allowance for today is used up; indexing ${resumes}`;
+      return `Paused: the indexing service’s allowance for today is used up; indexing ${resumes}`;
     case "daily_pages":
-      return `Paused: today's page allowance for indexing is used up; indexing ${resumes}`;
+      return `Paused: today’s page allowance for indexing is used up; indexing ${resumes}`;
     case "queue":
       return "Waiting for other documents to be indexed first";
     default:
@@ -214,7 +214,7 @@ export function failureReason(
       };
     case "quota":
       return {
-        message: "Today's page allowance is used up. Try again after 00:00 UTC.",
+        message: "Today’s page allowance is used up. Try again after 00:00 UTC.",
         sameFileMayWork: true,
       };
     case "parse_timeout":

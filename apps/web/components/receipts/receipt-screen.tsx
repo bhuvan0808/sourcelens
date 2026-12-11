@@ -115,7 +115,7 @@ export function ReceiptScreen({ id }: { id: string }) {
       </div>
     );
   } else if (query.isPending) {
-    body = <LoadingRows rows={5} label="Loading the receipt" className="max-w-md" />;
+    body = <LoadingRows rows={5} label="Loading the receipt…" className="max-w-md" />;
   } else if (notFound) {
     body = (
       <EmptyState

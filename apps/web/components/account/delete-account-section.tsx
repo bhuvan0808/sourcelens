@@ -2,7 +2,7 @@
 
 import type { DocumentSummary } from "@sourcelens/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Trash2Icon } from "lucide-react";
+import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
 
 import { SettingsCard } from "@/components/account/settings-card";
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { deleteAccount, listConversations, listDocuments } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/api/query-keys";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -55,6 +56,7 @@ function DeleteAccountDialog({
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const inputId = useId();
+  const labelId = useId();
   const hintId = useId();
   const [typed, setTyped] = useState("");
 
@@ -110,9 +112,11 @@ function DeleteAccountDialog({
           <ul className="flex flex-col border-y border-border type-ui text-foreground">
             <li className="border-b border-border py-2">{documentsLine(documentList)}</li>
             <li className="border-b border-border py-2">
-              {conversationCount !== undefined
-                ? `${pluralize(conversationCount, "conversation")} and every saved answer in them`
-                : "Your conversations and every saved answer in them"}
+              {conversationCount === undefined
+                ? "Your conversations and every saved answer in them"
+                : conversationCount === 0
+                  ? "No conversations"
+                  : `${pluralize(conversationCount, "conversation")} and every saved answer in them`}
             </li>
             <li className="border-b border-border py-2">
               Your settings, usage records and deletion receipts
@@ -131,11 +135,17 @@ function DeleteAccountDialog({
           </p>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor={inputId} className="type-ui-sm font-medium text-foreground">
-              To confirm, type <span className="type-meta">{CONFIRM_PHRASE}</span>
+            <label
+              id={labelId}
+              htmlFor={inputId}
+              className="type-ui-sm font-medium text-foreground"
+            >
+              {/* The phrase is checked in English, so a translated page must not change it. */}
+              To confirm, type <Kbd translate="no">{CONFIRM_PHRASE}</Kbd>
             </label>
             <Input
               id={inputId}
+              name="confirm"
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               autoComplete="off"
@@ -161,9 +171,20 @@ function DeleteAccountDialog({
               variant="destructive"
               disabled={!ready || pending}
               focusableWhenDisabled
+              aria-busy={pending || undefined}
+              // While it is off, the label above says what turns it on.
+              aria-describedby={ready ? undefined : labelId}
             >
-              <Trash2Icon aria-hidden="true" data-icon="inline-start" />
-              {pending ? "Deleting your account" : "Delete account permanently"}
+              {pending ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  data-icon="inline-start"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <Trash2Icon aria-hidden="true" data-icon="inline-start" />
+              )}
+              Delete account permanently
             </AlertDialogAction>
           </AlertDialogFooter>
         </form>

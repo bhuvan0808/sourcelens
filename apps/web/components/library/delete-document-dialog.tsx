@@ -2,7 +2,7 @@
 
 import type { DocumentDetail, DocumentSummary, VersionSummary } from "@sourcelens/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2Icon } from "lucide-react";
+import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
 
@@ -144,10 +144,19 @@ export function DeleteDocumentDialog({
               <AlertDialogAction
                 variant="destructive"
                 disabled={pending}
+                aria-busy={pending || undefined}
                 onClick={() => remove.mutate(document.id)}
               >
-                <Trash2Icon aria-hidden="true" data-icon="inline-start" />
-                {pending ? "Deleting" : "Delete permanently"}
+                {pending ? (
+                  <LoaderCircleIcon
+                    aria-hidden="true"
+                    data-icon="inline-start"
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                ) : (
+                  <Trash2Icon aria-hidden="true" data-icon="inline-start" />
+                )}
+                Delete permanently
               </AlertDialogAction>
             </AlertDialogFooter>
           </>
