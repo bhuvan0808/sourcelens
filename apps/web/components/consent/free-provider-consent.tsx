@@ -10,6 +10,7 @@ import {
   type UpdateSettingsRequest,
 } from "@sourcelens/shared";
 import { cn } from "cn";
+import { LoaderCircleIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { ErrorState } from "@/components/common/error-state";
@@ -120,6 +121,8 @@ export function FreeProviderConsentDialog({
   const lines = settings ? consentProviderLines(settings.currentConsentVersion) : null;
   const geminiOffered = settings?.geminiAvailable === true;
   const canAllow = settings !== undefined && lines !== null && ageConfirmed && !saving;
+  /** The notice is readable and the only thing missing is the age box. */
+  const needsAge = lines !== null && !ageConfirmed;
 
   const allow = () => {
     if (!settings || !lines || !ageConfirmed) return;
@@ -140,7 +143,7 @@ export function FreeProviderConsentDialog({
     notice = settingsError ? (
       <ErrorState error={settingsError} onRetry={onRetrySettings} />
     ) : (
-      <LoadingRows rows={3} label="Loading the notice" />
+      <LoadingRows rows={3} label="Loading the notice…" />
     );
   } else if (!lines) {
     notice = (
@@ -194,7 +197,9 @@ export function FreeProviderConsentDialog({
         if (!saving) onOpenChange(next);
       }}
     >
-      <DialogContent initialFocus={notNowRef} className="sm:max-w-lg">
+      {/* The notice is taller than a phone screen. Only the notice scrolls: the title, a saving
+          error and the buttons (where focus starts) stay in view. */}
+      <DialogContent initialFocus={notNowRef} className="flex flex-col overflow-hidden sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{CONSENT_TEXT.title}</DialogTitle>
           {lead ? (
@@ -204,13 +209,19 @@ export function FreeProviderConsentDialog({
           )}
         </DialogHeader>
 
-        {lead ? <p className="type-ui text-foreground">{CONSENT_TEXT.intro}</p> : null}
+        {/* As wide as the dialog, so the scrollbar sits at its edge and focus rings are not cut. */}
+        <div
+          data-slot="consent-notice"
+          className="-mx-6 flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain px-6 py-1 scrollbar-thin"
+        >
+          {lead ? <p className="type-ui text-foreground">{CONSENT_TEXT.intro}</p> : null}
 
-        {notice}
+          {notice}
+        </div>
 
         <InlineError error={error} />
 
-        <DialogFooter>
+        <DialogFooter className="-mx-6 -mb-6 border-t border-border px-6 pt-4 pb-6">
           <Button
             ref={notNowRef}
             variant="outline"
@@ -222,15 +233,31 @@ export function FreeProviderConsentDialog({
           <Button
             disabled={!canAllow}
             focusableWhenDisabled
-            aria-describedby={ageConfirmed || !lines ? undefined : hintId}
+            aria-busy={saving || undefined}
+            aria-describedby={needsAge ? hintId : undefined}
             onClick={allow}
           >
-            {saving ? "Saving" : CONSENT_TEXT.allow}
+            {saving && (
+              <LoaderCircleIcon
+                aria-hidden="true"
+                data-icon="inline-start"
+                className="animate-spin motion-reduce:animate-none"
+              />
+            )}
+            {CONSENT_TEXT.allow}
           </Button>
+          {/* Why "Allow" is off, in sight: above the buttons on a phone, beside them on wider
+              screens. It keeps its place when it no longer applies, so nothing moves on ticking. */}
+          <p
+            id={hintId}
+            className={cn(
+              "type-ui-sm text-muted-foreground sm:order-first sm:mr-auto sm:self-center",
+              !needsAge && "invisible",
+            )}
+          >
+            Confirm your age first.
+          </p>
         </DialogFooter>
-        <p id={hintId} className="sr-only">
-          Confirm that you are 18 or older first.
-        </p>
       </DialogContent>
     </Dialog>
   );
