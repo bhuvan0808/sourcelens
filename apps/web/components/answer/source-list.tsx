@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { citationJumpKey, citationTarget } from "@/components/answer/citation-numeral";
 import { staleText } from "@/components/answer/copy";
+import { HIT_AREA_ROW } from "@/components/answer/hit-area";
 import { StatusLine } from "@/components/common/status-line";
 import { Button } from "@/components/ui/button";
 import type { JumpTarget } from "@/lib/jump";
@@ -78,7 +79,10 @@ function SourceItem({
             aria-current={active ? "true" : undefined}
             aria-label={`Source ${citation.n}: ${citation.documentTitle}, version ${citation.versionNo}, page ${citation.page}`}
             onClick={() => onJump(citationTarget(messageId, citation))}
-            className="max-w-full cursor-pointer text-left type-meta wrap-break-word text-primary underline decoration-1 underline-offset-3 hover:decoration-2"
+            className={cn(
+              "max-w-full cursor-pointer text-left type-meta wrap-break-word text-primary underline decoration-1 underline-offset-3 hover:decoration-2",
+              HIT_AREA_ROW,
+            )}
           >
             {meta}
           </button>

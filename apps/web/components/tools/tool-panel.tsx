@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { AbstentionView } from "@/components/answer/abstention-view";
 import { AnswerNotices } from "@/components/answer/answer-notices";
 import { provenanceText } from "@/components/answer/copy";
+import { HIT_AREA_ROW } from "@/components/answer/hit-area";
 import { ProgressTrace, StepList } from "@/components/answer/progress-trace";
 import { ErrorState } from "@/components/common/error-state";
 import { FreeProviderConsentDialog } from "@/components/consent/free-provider-consent";
@@ -84,6 +85,9 @@ const INSTRUCTION_LABEL: Record<"writer" | "research", string> = {
   writer: "What should it write?",
   research: "What should it research?",
 };
+
+/** Generate was pressed with nothing written: shown under the field and announced, in the same words. */
+const EMPTY_INSTRUCTION = "Write what you want first.";
 
 const INSTRUCTION_PLACEHOLDER: Record<"writer" | "research", string> = {
   writer: "For example: a short email to the supplier about the payment terms",
@@ -158,6 +162,8 @@ export function ToolPanel({
   const [announcement, announce] = useAnnouncer();
   const headingId = useId();
   const instructionId = useId();
+  const instructionErrorId = useId();
+  const instructionRef = useRef<HTMLTextAreaElement>(null);
   const countId = useId();
   const generateRef = useRef<HTMLButtonElement>(null);
   const stopRef = useRef<HTMLButtonElement>(null);
@@ -265,7 +271,9 @@ export function ToolPanel({
   const generate = (fromResult = false) => {
     if (takesInstruction && instruction.trim().length === 0) {
       setEmptyTried(true);
-      announce("Write an instruction first.");
+      announce(EMPTY_INSTRUCTION);
+      // To the field that needs filling in (the card's, or the Options popover's).
+      instructionRef.current?.focus();
       return false;
     }
     const body = request();
@@ -304,6 +312,8 @@ export function ToolPanel({
           </label>
           <Textarea
             id={instructionId}
+            ref={instructionRef}
+            name="instruction"
             value={instruction}
             onChange={(event) => {
               setEmptyTried(false);
@@ -319,11 +329,12 @@ export function ToolPanel({
             rows={3}
             placeholder={INSTRUCTION_PLACEHOLDER[kind as "writer" | "research"]}
             aria-invalid={emptyTried ? true : undefined}
+            aria-describedby={emptyTried ? instructionErrorId : undefined}
             className="max-h-48"
           />
           {emptyTried ? (
-            <p role="alert" className="type-ui-sm text-status-error">
-              Write what you want first.
+            <p id={instructionErrorId} role="alert" className="type-ui-sm text-status-error">
+              {EMPTY_INSTRUCTION}
             </p>
           ) : null}
         </div>
@@ -492,7 +503,13 @@ export function ToolPanel({
                       ref={stopRef}
                       type="button"
                       variant="outline"
-                      onClick={() => runs.stop(key)}
+                      onClick={(event) => {
+                        // Stopping re-renders this same button as Generate (type submit) before
+                        // the browser finishes the click; without this the click would also
+                        // submit the form and start a new run.
+                        event.preventDefault();
+                        runs.stop(key);
+                      }}
                     >
                       <SquareIcon aria-hidden="true" />
                       Stop
@@ -619,7 +636,7 @@ function ScopeChoice({
           </label>
         ))}
       </div>
-      <p className="type-meta text-muted-foreground">
+      <p className="type-meta wrap-break-word text-muted-foreground">
         {value === "document" && documentTitle
           ? `Only “${documentTitle}”.`
           : `${pluralize(readyCount, "ready document")} in your library.`}
@@ -695,7 +712,7 @@ function RunBody({
               receive. {PAUSED_SUFFIX}
             </p>
             <span className="mt-1 flex">
-              <Button variant="outline" size="sm" onClick={onReviewConsent}>
+              <Button data-tool-focus variant="outline" size="sm" onClick={onReviewConsent}>
                 Review free providers
               </Button>
             </span>
@@ -803,7 +820,7 @@ function ResultBlock({
       ? "Download .csv"
       : output.kind === "slides"
         ? exporting
-          ? "Making .pptx"
+          ? "Making .pptx…"
           : "Download .pptx"
         : "Download .md";
 
@@ -819,7 +836,14 @@ function ResultBlock({
           <CopyIcon aria-hidden="true" />
           Copy
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => void download()} disabled={exporting}>
+        {/* Disabled while the file is made, but still focusable: focus stays on it. */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void download()}
+          disabled={exporting}
+          focusableWhenDisabled
+        >
           <DownloadIcon aria-hidden="true" />
           {downloadLabel}
         </Button>
@@ -846,7 +870,9 @@ function ResultBlock({
         </p>
         {steps.length > 0 ? (
           <details className="mt-1 type-meta text-muted-foreground">
-            <summary className="cursor-pointer select-none hover:text-foreground">
+            <summary
+              className={cn("cursor-pointer select-none hover:text-foreground", HIT_AREA_ROW)}
+            >
               {`How this was made (${formatCount(steps.length)} steps)`}
             </summary>
             <div className="mt-2">

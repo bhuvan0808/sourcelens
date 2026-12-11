@@ -38,6 +38,8 @@ function shuffled(order: readonly number[]): number[] {
  * the side turned away is inert, so it is neither read nor focusable. The arrow keys move between
  * cards; "Show all" lists every card with its answer; "Shuffle" changes the order. The back shows
  * the verified statements with their citation numerals, which open the cited lines in the reader.
+ * Focus is never dropped: Previous and Next stay focusable at the ends, and "Show all" and "One at
+ * a time" hand focus to each other when the view changes.
  */
 export function FlashcardsView({ output, ...props }: CitationProps & { output: Flashcards }) {
   const total = output.cards.length;
@@ -51,6 +53,8 @@ export function FlashcardsView({ output, ...props }: CitationProps & { output: F
   const cardRef = useRef<HTMLElement>(null);
   const frontRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const showAllRef = useRef<HTMLButtonElement>(null);
+  const oneAtATimeRef = useRef<HTMLButtonElement>(null);
 
   const card = output.cards[order[position] ?? 0];
   const go = (next: number) => {
@@ -64,6 +68,12 @@ export function FlashcardsView({ output, ...props }: CitationProps & { output: F
   const turn = (toBack: boolean) => {
     setFlipped(toBack);
     window.requestAnimationFrame(() => (toBack ? backRef : frontRef).current?.focus());
+  };
+
+  /** Changes the view; focus goes to the button that replaces the one just pressed. */
+  const setView = (all: boolean) => {
+    setShowAll(all);
+    window.requestAnimationFrame(() => (all ? oneAtATimeRef : showAllRef).current?.focus());
   };
 
   /** The arrow keys move between cards from any of the card's controls. */
@@ -81,7 +91,7 @@ export function FlashcardsView({ output, ...props }: CitationProps & { output: F
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="type-ui-sm text-muted-foreground">{`${total} cards`}</p>
-          <Button variant="outline" size="sm" onClick={() => setShowAll(false)}>
+          <Button ref={oneAtATimeRef} variant="outline" size="sm" onClick={() => setView(false)}>
             <GalleryVerticalEndIcon aria-hidden="true" />
             One at a time
           </Button>
@@ -136,7 +146,7 @@ export function FlashcardsView({ output, ...props }: CitationProps & { output: F
             <ShuffleIcon aria-hidden="true" />
             Shuffle
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>
+          <Button ref={showAllRef} variant="ghost" size="sm" onClick={() => setView(true)}>
             <LayoutGridIcon aria-hidden="true" />
             Show all
           </Button>
@@ -217,13 +227,14 @@ export function FlashcardsView({ output, ...props }: CitationProps & { output: F
         </div>
       </figure>
 
-      <div className="flex items-center justify-between gap-2">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the row only hears the arrow keys that bubble up from its buttons; a disabled button, though still focusable, does not pass key presses on to its own handler. */}
+      <div onKeyDown={onArrows} className="flex items-center justify-between gap-2">
         <Button
           variant="outline"
           size="sm"
           onClick={() => go(position - 1)}
-          onKeyDown={onArrows}
           disabled={position === 0}
+          focusableWhenDisabled
         >
           <ChevronLeftIcon aria-hidden="true" />
           Previous
@@ -235,8 +246,8 @@ export function FlashcardsView({ output, ...props }: CitationProps & { output: F
           variant="outline"
           size="sm"
           onClick={() => go(position + 1)}
-          onKeyDown={onArrows}
           disabled={position >= total - 1}
+          focusableWhenDisabled
         >
           Next
           <ChevronRightIcon aria-hidden="true" />

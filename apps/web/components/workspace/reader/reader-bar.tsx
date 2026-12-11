@@ -64,7 +64,11 @@ export function isTextField(target: EventTarget | null): boolean {
   );
 }
 
-/** An icon button whose tooltip names it and shows its keyboard shortcut. */
+/**
+ * An icon button whose tooltip names it and shows its keyboard shortcut. Disabled, it stays
+ * focusable (`aria-disabled`): a button that disables itself under the keyboard, such as "Next
+ * page" on the last page, keeps focus, so the reader's shortcuts keep working.
+ */
 export function ToolButton({
   label,
   shortcut,
@@ -89,6 +93,7 @@ export function ToolButton({
             aria-label={label}
             onClick={onClick}
             disabled={disabled}
+            focusableWhenDisabled
           />
         }
       >

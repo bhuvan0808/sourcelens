@@ -40,9 +40,11 @@ function counterBucket(length: number): number {
  * The composer at the foot of the Chat tab: a rounded box on the raised surface with a textarea
  * that grows with the question and the Ask button inside it, then a row with the scope switch
  * and the keyboard hint. Enter asks, Shift+Enter starts a new line, Ctrl or Cmd+Enter also asks.
- * While an answer is being written the button becomes Stop, in place, so focus stays on it. The
- * textarea stays editable when asking is blocked, so a question can be drafted while the reason
- * is shown.
+ * While an answer is being written the button becomes Stop, in place, so focus stays on it. Stop
+ * only stops: its click is cancelled, because the same button is a submit button again by the
+ * time the browser acts on the click. The textarea stays editable when asking is blocked, so a
+ * question can be drafted while the reason is shown. The box shows the ring and halo of a text
+ * field while the textarea has focus.
  */
 export function Composer({
   value,
@@ -133,13 +135,14 @@ export function Composer({
       onSubmit={onSubmit}
       className="shrink-0 border-t border-border bg-background px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
     >
-      <div className="flex items-end gap-2 rounded-2xl border border-input bg-input-background p-1.5 pl-3 transition-[border-color] duration-150 focus-within:border-ring">
+      <div className="flex items-end gap-2 rounded-2xl border border-input bg-input-background p-1.5 pl-3 transition-[border-color,box-shadow] duration-150 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/30">
         <label htmlFor={textareaId} className="sr-only">
           Your question
         </label>
         <Textarea
           id={textareaId}
           ref={textareaRef}
+          name="question"
           value={value}
           onChange={(event) => {
             setEmptyTried(false);
@@ -159,7 +162,16 @@ export function Composer({
         <Button
           type={running ? "button" : "submit"}
           variant={running ? "outline" : "default"}
-          onClick={running ? onStop : undefined}
+          onClick={
+            running
+              ? (event) => {
+                  // Stopping re-renders this button as "Ask" (type submit) before the browser
+                  // finishes the click; without this the same click would also submit the form.
+                  event.preventDefault();
+                  onStop();
+                }
+              : undefined
+          }
           disabled={!running && block !== null}
           focusableWhenDisabled
           aria-describedby={block ? blockId : undefined}

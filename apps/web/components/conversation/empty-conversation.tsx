@@ -16,16 +16,24 @@ const LABELS: Record<ScopeKind, string> = {
 /**
  * A new conversation (IMPLEMENTATION.md 14.3, "First visit"): what happens to a question, and
  * three question shapes that suit the scope. Choosing one puts it in the question box with its
- * blank selected, ready to be finished; nothing is asked until the person asks.
+ * blank selected, ready to be finished; nothing is asked until the person asks. A built-in sample
+ * shows three whole questions instead (scope.ts `sampleStarters`), and one click asks one.
  */
 export function EmptyConversation({
   kind,
   onPick,
+  starters = null,
+  onAsk,
 }: {
   kind: ScopeKind;
   onPick: (question: string) => void;
+  /** Whole questions for a built-in sample, asked with one click; null shows the shapes. */
+  starters?: readonly string[] | null;
+  onAsk?: (question: string) => void;
 }) {
   const examplesId = useId();
+  const ready = starters !== null && onAsk !== undefined;
+  const questions = ready ? starters : exampleQuestions(kind);
   return (
     <div className="flex flex-col items-start gap-3 py-8">
       <span
@@ -40,14 +48,16 @@ export function EmptyConversation({
       </p>
       <div className="mt-4 flex w-full max-w-measure flex-col gap-2">
         <p id={examplesId} className="type-ui-sm text-muted-foreground">
-          Start from one of these. It goes into the question box for you to finish.
+          {ready
+            ? "Try one of these about the sample. One click asks it."
+            : "Start from one of these. It goes into the question box for you to finish."}
         </p>
         <ul aria-labelledby={examplesId} className="flex flex-col gap-2">
-          {exampleQuestions(kind).map((question) => (
+          {questions.map((question) => (
             <li key={question}>
               <Button
                 variant="outline"
-                onClick={() => onPick(question)}
+                onClick={() => (ready ? onAsk(question) : onPick(question))}
                 className="h-auto min-h-10 w-full justify-start rounded-xl border-border bg-card py-2 text-left whitespace-normal hover:border-border-strong pointer-coarse:h-auto pointer-coarse:min-h-11"
               >
                 {question}

@@ -110,3 +110,34 @@ export function exampleQuestions(kind: ScopeKind): readonly string[] {
       ];
   }
 }
+
+/**
+ * First questions for the two built-in samples, keyed by the sample's file name
+ * (apps/api/samples/manifest.json). Each is a golden-set question, word for word (eval/golden.json:
+ * prose-05, table-04 and prose-07 for the supplier agreement; prose-01, prose-02 and table-03 for
+ * the annual report), and the evaluation answered each with a verified citation (eval/results).
+ * They are fixed text written by us: nothing here comes from a model or from a document.
+ */
+const SAMPLE_STARTERS: Readonly<Record<string, readonly string[]>> = {
+  "supplier-agreement.pdf": [
+    "Within how many days must the Buyer pay an undisputed invoice, and counted from when?",
+    "What is the price per 1,000 units of the 750 g cereal folding carton?",
+    "Which law governs the supply agreement?",
+  ],
+  "annual-report.pdf": [
+    "What final dividend per share is the Board recommending for 2026?",
+    "By how much did online sales grow in 2026, and what share of group revenue did they account for?",
+    "What were Fernhollow's basic earnings per share in 2023?",
+  ],
+};
+
+/**
+ * Three questions a built-in sample is known to answer, to ask with one click; null for every
+ * other document, which gets the question shapes of `exampleQuestions`.
+ */
+export function sampleStarters(
+  document: Pick<DocumentSummary, "isSample" | "activeVersion"> | null | undefined,
+): readonly string[] | null {
+  if (!document?.isSample || !document.activeVersion) return null;
+  return SAMPLE_STARTERS[document.activeVersion.fileName] ?? null;
+}

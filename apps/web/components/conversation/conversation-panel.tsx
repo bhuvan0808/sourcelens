@@ -36,6 +36,7 @@ import {
   anyIndexing,
   askableInScope,
   notReadyReason,
+  sampleStarters,
   scopeKind,
   scopeLabel,
 } from "@/components/conversation/scope";
@@ -104,9 +105,9 @@ function askingPaused(usage: Usage | undefined): boolean {
 }
 
 const PLACEHOLDERS = {
-  one: "Ask about this document",
-  several: "Ask about these documents",
-  all: "Ask about your documents",
+  one: "Ask about this document…",
+  several: "Ask about these documents…",
+  all: "Ask about your documents…",
 } as const;
 
 function needsConsent(error: unknown): boolean {
@@ -278,9 +279,23 @@ export function ConversationPanel({
 
   // ---------- Data ----------
 
+  // A conversation is saved with its first answer. While the question that starts it is still
+  // running, the server does not know the id the stream announced, so asking for it would only
+  // answer 404 (a red line in the console on every first question). Once the run ends the query
+  // runs: it loads the saved conversation, or answers "not found" after a stop or a failure,
+  // which is what `unsaved` below looks for.
+  const startingHere =
+    run !== null &&
+    run.phase === "running" &&
+    effectiveId !== null &&
+    run.conversationId === effectiveId &&
+    run.originConversationId !== effectiveId;
   const conversationQuery = useQuery({
     queryKey: queryKeys.conversation(effectiveId ?? "none"),
-    queryFn: effectiveId ? ({ signal }) => getConversation(effectiveId, { signal }) : skipToken,
+    queryFn:
+      effectiveId && !startingHere
+        ? ({ signal }) => getConversation(effectiveId, { signal })
+        : skipToken,
   });
 
   const documentsQuery = useQuery({
@@ -383,12 +398,21 @@ export function ConversationPanel({
       announce(block.text);
       return false;
     }
+    // A conversation is saved with its first answer. If that question was stopped or failed, the
+    // server does not know the id the stream announced, and asking with it would answer "not
+    // found": the next question starts the conversation instead.
+    const unsaved =
+      effectiveId !== null &&
+      isApiError(conversationQuery.error) &&
+      conversationQuery.error.code === "not_found" &&
+      (shownRun === null || shownRun.phase === "stopped" || shownRun.phase === "failed");
     return startRun({
       question: text,
       documentIds,
       conversationId: effectiveId,
+      unsavedConversation: unsaved,
       ownerId,
-      baseCount: saved.length,
+      baseCount: unsaved ? 0 : saved.length,
       queryClient,
     });
   };
@@ -552,6 +576,15 @@ export function ConversationPanel({
       state = (
         <EmptyConversation
           kind={kind}
+          starters={
+            kind === "one"
+              ? sampleStarters(documents?.find((item) => item.id === documentIds[0]))
+              : null
+          }
+          onAsk={(question) => {
+            // The starter buttons leave with the empty state: focus goes to the question box.
+            if (ask(question)) focusComposer();
+          }}
           onPick={(question) => {
             setDraftText(question);
             const blank = question.indexOf("…");

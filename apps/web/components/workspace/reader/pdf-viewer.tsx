@@ -20,7 +20,16 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Separator } from "@/components/ui/separator";
 import {
@@ -42,6 +51,16 @@ const ZOOM_STEP = 1.2;
 const ZOOM_OPTIONS = { minZoom: 0.5, maxZoom: 3 };
 /** The canvas well's padding above the first page (Tailwind py-6). */
 const WELL_PADDING_PX = 24;
+/** How often a citation jump looks at the reader while it settles. */
+const JUMP_POLL_MS = 60;
+/** Looks in a row without a change before the layout, or the scroll position, counts as settled. */
+const JUMP_SETTLED_POLLS = 3;
+/** A smooth scroll gets this long to start before its position is judged. */
+const JUMP_SMOOTH_GRACE_MS = 300;
+/** A jump stops correcting itself this long after the reader came into view. */
+const JUMP_DEADLINE_MS = 5_000;
+/** Two scroll positions this close are the same place. */
+const JUMP_TOLERANCE_PX = 2;
 
 /** Thrown to the caller when pdf.js never answered. */
 export class ViewerTimeoutError extends Error {
@@ -154,7 +173,7 @@ function ReaderSurface({
   const reduceMotion = useReducedMotion() ?? false;
   const surfaceRef = useRef<HTMLDivElement>(null);
 
-  useJump(request);
+  useJump(request, surfaceRef);
 
   const zoomBy = useCallback(
     (factor: number) => updateZoom((value) => Math.round(value * factor * 100) / 100),
@@ -295,9 +314,21 @@ function ReaderSurface({
 /**
  * The citation jump (DESIGN.md 7.2): scroll so the cited block is centred, then the highlight
  * sweeps in (page-highlights.tsx). Instant under reduced motion. Each request runs once; a new
- * nonce runs it again. Two frames' wait lets a panel that just became visible report its size.
+ * nonce runs it again.
+ *
+ * The jump checks that it arrived. Below 1024 px the reader is hidden (`display: none`) while the
+ * chat shows; a tap on a citation shows it, the bar grows a "Back to chat" row and Lector fits
+ * the zoom again, all of which move the pages after the scroll was asked for. So the jump:
+ * 1. waits until the reader is visible and measured, and, if it has only just appeared, until its
+ *    layout has stopped changing;
+ * 2. scrolls (smoothly unless motion is reduced);
+ * 3. once the layout and the position are still, asks for the same place again, instantly. If
+ *    that moves the pages, the first scroll was cut short or aimed at a stale layout, and step 3
+ *    repeats; if nothing moves, the reader is where the citation is.
+ * It gives up after JUMP_DEADLINE_MS, and at once when the person scrolls, taps or types in the
+ * reader: from then on the reader is theirs.
  */
-function useJump(request: JumpRequest | null) {
+function useJump(request: JumpRequest | null, surfaceRef: RefObject<HTMLElement | null>) {
   const virtualizer = usePdf((state) => state.virtualizer);
   const viewportRef = usePdf((state) => state.viewportRef);
   const zoom = usePdf((state) => state.zoom);
@@ -311,43 +342,157 @@ function useJump(request: JumpRequest | null) {
 
   useEffect(() => {
     if (!request || !virtualizer || done.current === request.nonce) return;
-    let second = 0;
-    const first = window.requestAnimationFrame(() => {
-      second = window.requestAnimationFrame(() => {
-        const container = viewportRef.current;
-        if (!container || container.clientHeight === 0) return;
-        done.current = request.nonce;
-        const behavior = reduceMotion ? "auto" : "smooth";
-        const rects: HighlightRect[] = request.target.rects
-          .filter((rect) => rect.w > 0 && rect.h > 0)
-          .map((rect) => ({
-            pageNumber: rect.page,
-            left: rect.x,
-            top: rect.y,
-            width: rect.w,
-            height: rect.h,
-          }));
-        // Lector measures in unscaled page units; the well's top padding is in screen pixels.
-        const scrolled =
-          rects.length > 0 &&
-          scrollToHighlightRects(
-            rects,
-            "percent",
-            "center",
-            WELL_PADDING_PX / zoomRef.current,
-            behavior,
-          );
-        if (!scrolled) jumpToPage(request.target.page, { align: "start", behavior });
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(first);
-      window.cancelAnimationFrame(second);
+    const nonce = request.nonce;
+    const page = request.target.page;
+    const rects: HighlightRect[] = request.target.rects
+      .filter((rect) => rect.w > 0 && rect.h > 0)
+      .map((rect) => ({
+        pageNumber: rect.page,
+        left: rect.x,
+        top: rect.y,
+        width: rect.w,
+        height: rect.h,
+      }));
+
+    /** Visible, and measured by the virtualizer (its box is 0 by 0 while the reader is hidden). */
+    const measured = (): HTMLDivElement | null => {
+      const container = viewportRef.current;
+      if (!container || container.clientHeight === 0) return null;
+      return (virtualizer.scrollRect?.height ?? 0) > 0 ? container : null;
     };
-  }, [request, virtualizer, viewportRef, scrollToHighlightRects, jumpToPage, reduceMotion]);
+
+    // A reader that has only just appeared settles first; one already on screen scrolls after
+    // two frames, as it always did.
+    let appeared = measured() === null;
+    let visibleSince: number | null = null;
+    let scrolls = 0;
+    let scrolledAt = 0;
+    let signature = "";
+    let settled = 0;
+    let lastTop = Number.NaN;
+    let still = 0;
+    /** Where the pages were when the same place was asked for again, or null. */
+    let verifyFrom: number | null = null;
+    let timer = 0;
+    let firstFrame = 0;
+    let secondFrame = 0;
+    let finished = false;
+
+    const scroll = (behavior: "auto" | "smooth") => {
+      // Lector measures in unscaled page units; the well's top padding is in screen pixels.
+      const scrolled =
+        rects.length > 0 &&
+        scrollToHighlightRects(
+          rects,
+          "percent",
+          "center",
+          WELL_PADDING_PX / zoomRef.current,
+          behavior,
+        );
+      if (!scrolled) jumpToPage(page, { align: "start", behavior });
+      scrolls += 1;
+      scrolledAt = performance.now();
+    };
+
+    const surface = surfaceRef.current;
+    const stop = () => {
+      finished = true;
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+      surface?.removeEventListener("wheel", finish);
+      surface?.removeEventListener("touchstart", finish);
+      surface?.removeEventListener("pointerdown", finish);
+      surface?.removeEventListener("keydown", finish);
+    };
+    function finish() {
+      done.current = nonce;
+      stop();
+    }
+    const again = () => {
+      if (!finished) timer = window.setTimeout(step, JUMP_POLL_MS);
+    };
+
+    function step() {
+      if (finished) return;
+      const container = measured();
+      if (!container) {
+        // Hidden (another tab of the small-screen layout shows): wait, with no deadline.
+        appeared = true;
+        signature = "";
+        settled = 0;
+        again();
+        return;
+      }
+      const now = performance.now();
+      visibleSince ??= now;
+      if (now - visibleSince > JUMP_DEADLINE_MS) {
+        finish();
+        return;
+      }
+
+      const next = `${zoomRef.current}:${container.clientWidth}:${container.clientHeight}:${container.scrollHeight}`;
+      settled = next === signature ? settled + 1 : 0;
+      signature = next;
+      const top = container.scrollTop;
+      still = Math.abs(top - lastTop) <= JUMP_TOLERANCE_PX ? still + 1 : 0;
+      lastTop = top;
+
+      if (scrolls === 0) {
+        if (!appeared || settled >= JUMP_SETTLED_POLLS) {
+          scroll(reduceMotion ? "auto" : "smooth");
+        }
+        again();
+        return;
+      }
+
+      if (verifyFrom !== null) {
+        // The look after asking again: nothing moved, so the reader is in place.
+        if (Math.abs(top - verifyFrom) <= JUMP_TOLERANCE_PX && settled > 0) {
+          finish();
+          return;
+        }
+        verifyFrom = null;
+        again();
+        return;
+      }
+
+      const quiet =
+        settled >= JUMP_SETTLED_POLLS &&
+        still >= JUMP_SETTLED_POLLS &&
+        now - scrolledAt >= JUMP_SMOOTH_GRACE_MS;
+      if (quiet) {
+        verifyFrom = top;
+        scroll("auto");
+      }
+      again();
+    }
+
+    surface?.addEventListener("wheel", finish, { passive: true });
+    surface?.addEventListener("touchstart", finish, { passive: true });
+    surface?.addEventListener("pointerdown", finish, { passive: true });
+    surface?.addEventListener("keydown", finish);
+    firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(step);
+    });
+    return stop;
+  }, [
+    request,
+    virtualizer,
+    viewportRef,
+    surfaceRef,
+    scrollToHighlightRects,
+    jumpToPage,
+    reduceMotion,
+  ]);
 }
 
-/** "p. 14 / 214" in Geist Mono; type a number and press Enter to go there. */
+/**
+ * "p. 14 / 214" in Geist Mono; type a number and press Enter to go there. While the field has
+ * focus and nothing is being typed, its number stays selected, so the next digits replace it. A
+ * number the document does not have stays in the field, and a note under it says which pages
+ * there are.
+ */
 function PageField({
   current,
   total,
@@ -358,48 +503,81 @@ function PageField({
   onGo: (page: number) => void;
 }) {
   const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  /** What is being typed; null shows the page on screen. */
   const [draft, setDraft] = useState<string | null>(null);
+  /** Enter was pressed on a number the document does not have. */
+  const [outOfRange, setOutOfRange] = useState(false);
 
-  const commit = () => {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reselect whenever the number shown changes.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (input && draft === null && window.document.activeElement === input) input.select();
+  }, [current, draft]);
+
+  const commit = (byEnter: boolean) => {
     if (draft === null) return;
     const page = Number.parseInt(draft, 10);
+    const valid = Number.isInteger(page) && page >= 1 && page <= total;
+    if (!valid && byEnter && draft !== "") {
+      // Keep what was typed, selected, and say which pages there are.
+      setOutOfRange(true);
+      inputRef.current?.select();
+      return;
+    }
+    setOutOfRange(false);
     setDraft(null);
-    if (Number.isInteger(page) && page >= 1 && page <= total && page !== current) onGo(page);
+    if (valid && page !== current) onGo(page);
   };
 
   return (
-    <div className="flex items-center gap-1 px-1 type-meta text-muted-foreground">
+    <div className="relative flex items-center gap-1 px-1 type-meta text-muted-foreground">
       <label htmlFor={id}>
         <span aria-hidden="true">p.</span>
         <span className="sr-only">Page</span>
       </label>
       <input
+        ref={inputRef}
         id={id}
+        name="page"
         inputMode="numeric"
         autoComplete="off"
         value={draft ?? String(current)}
-        onFocus={(event) => {
-          setDraft(String(current));
-          event.currentTarget.select();
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => {
+          setOutOfRange(false);
+          setDraft(event.target.value.replace(/\D/g, "").slice(0, 5));
         }}
-        onChange={(event) => setDraft(event.target.value.replace(/\D/g, "").slice(0, 5))}
-        onBlur={commit}
+        onBlur={() => commit(false)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            commit();
+            commit(true);
           } else if (event.key === "Escape") {
             event.preventDefault();
+            setOutOfRange(false);
             setDraft(null);
           }
         }}
-        aria-describedby={`${id}-total`}
-        className="h-7 w-11 border border-input bg-surface text-center type-meta text-foreground focus-ring-inset pointer-coarse:h-9"
+        aria-invalid={outOfRange ? true : undefined}
+        aria-describedby={outOfRange ? `${id}-total ${id}-range` : `${id}-total`}
+        className="h-7 w-11 border border-input bg-surface text-center type-meta text-foreground focus-ring-inset pointer-coarse:h-9 pointer-coarse:text-base"
       />
       <span id={`${id}-total`}>
         <span aria-hidden="true">/ </span>
         <span className="sr-only">of </span>
         {total}
+      </span>
+      <span
+        id={`${id}-range`}
+        role="status"
+        className="absolute top-full right-0 z-10 mt-1.5 rounded-md border border-border bg-popover px-2 py-1 whitespace-nowrap text-foreground shadow-card empty:hidden"
+      >
+        {outOfRange
+          ? total === 1
+            ? "This document has one page."
+            : `Enter a page from 1 to ${total}.`
+          : null}
       </span>
     </div>
   );

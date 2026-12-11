@@ -42,6 +42,8 @@ function useStageFont(ref: RefObject<HTMLElement | null>): number {
  * move between slides; "Present" shows the stage full screen (Escape leaves). Where the browser
  * cannot show an element full screen (iPhone Safari), the stage covers the window instead.
  * Type sizes follow the stage's width (`useStageFont`), so the slide looks the same at any size.
+ * Previous and Next stay focusable at the ends, leaving the presentation puts focus back on
+ * "Present", and the thumbnail strip scrolls sideways to keep the current slide in view.
  */
 export function SlidesView({ output, ...props }: CitationProps & { output: Slides }) {
   const total = output.slides.length;
@@ -49,6 +51,8 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
   const [presenting, setPresenting] = useState<"fullscreen" | "overlay" | null>(null);
   const presentRef = useRef<HTMLDivElement>(null);
   const exitRef = useRef<HTMLButtonElement>(null);
+  const presentButtonRef = useRef<HTMLButtonElement>(null);
+  const stripRef = useRef<HTMLOListElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const stageFont = useStageFont(stageRef);
   const statusId = useId();
@@ -69,20 +73,53 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
+  // Focus follows the presentation: to Exit when it starts, and back to "Present" when it ends
+  // (Exit, Escape, or the browser ending full screen), because the Exit button is then gone.
+  // While full screen is still ending the rest of the page cannot take focus, so that waits for
+  // the `fullscreenchange` event.
+  const wasPresenting = useRef(false);
+  useEffect(() => {
+    if (presenting) {
+      wasPresenting.current = true;
+      exitRef.current?.focus();
+      return;
+    }
+    if (!wasPresenting.current) return;
+    wasPresenting.current = false;
+    const button = presentButtonRef.current;
+    if (document.fullscreenElement === null) {
+      button?.focus();
+      return;
+    }
+    const onEnd = () => button?.focus();
+    document.addEventListener("fullscreenchange", onEnd, { once: true });
+    return () => document.removeEventListener("fullscreenchange", onEnd);
+  }, [presenting]);
+
+  // Keep the current slide's thumbnail in view. Only the strip scrolls, never the panel.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the current slide changes.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const thumb = strip?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!strip || !thumb) return;
+    const box = strip.getBoundingClientRect();
+    const item = thumb.getBoundingClientRect();
+    if (item.left < box.left) strip.scrollBy({ left: item.left - box.left - 8 });
+    else if (item.right > box.right) strip.scrollBy({ left: item.right - box.right + 8 });
+  }, [index]);
+
   const present = async () => {
     const element = presentRef.current;
     if (element && typeof element.requestFullscreen === "function") {
       try {
         await element.requestFullscreen();
         setPresenting("fullscreen");
-        window.requestAnimationFrame(() => exitRef.current?.focus());
         return;
       } catch {
         // Refused (an iframe without permission, for example): cover the window instead.
       }
     }
     setPresenting("overlay");
-    window.requestAnimationFrame(() => exitRef.current?.focus());
   };
 
   const leave = useCallback(() => {
@@ -148,6 +185,7 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
           {`Slide ${index + 1} of ${total}`}
         </p>
         <Button
+          ref={presentButtonRef}
           variant="outline"
           size="sm"
           onClick={() => void present()}
@@ -224,6 +262,7 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
               aria-label="Previous slide"
               onClick={() => go(index - 1)}
               disabled={index === 0}
+              focusableWhenDisabled
             >
               <ChevronLeftIcon aria-hidden="true" />
             </Button>
@@ -233,6 +272,7 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
               aria-label="Next slide"
               onClick={() => go(index + 1)}
               disabled={index >= total - 1}
+              focusableWhenDisabled
             >
               <ChevronRightIcon aria-hidden="true" />
             </Button>
@@ -240,18 +280,20 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the row only hears the keys that bubble up from its buttons; a disabled button, though still focusable, does not pass key presses on to its own handler. */}
+      <div onKeyDown={onControlKeyDown} className="flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon-sm"
           aria-label="Previous slide"
           onClick={() => go(index - 1)}
-          onKeyDown={onControlKeyDown}
           disabled={index === 0}
+          focusableWhenDisabled
         >
           <ChevronLeftIcon aria-hidden="true" />
         </Button>
         <ol
+          ref={stripRef}
           aria-label="Slides"
           className="flex min-w-0 flex-1 gap-2 overflow-x-auto scroll-smooth py-1 scrollbar-thin"
         >
@@ -263,7 +305,6 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
                 aria-current={itemIndex === index ? "true" : undefined}
                 aria-label={`Slide ${itemIndex + 1}: ${item.title}`}
                 onClick={() => setIndex(itemIndex)}
-                onKeyDown={onControlKeyDown}
                 className="flex aspect-video w-24 cursor-pointer items-start overflow-hidden rounded-md border border-border bg-card p-1.5 text-left hover:border-border-strong aria-current:border-ring aria-current:bg-primary-soft pointer-coarse:w-28"
               >
                 {/* Number and title share the lines, so a two-line title is never cut in half. */}
@@ -280,8 +321,8 @@ export function SlidesView({ output, ...props }: CitationProps & { output: Slide
           size="icon-sm"
           aria-label="Next slide"
           onClick={() => go(index + 1)}
-          onKeyDown={onControlKeyDown}
           disabled={index >= total - 1}
+          focusableWhenDisabled
         >
           <ChevronRightIcon aria-hidden="true" />
         </Button>

@@ -1,15 +1,20 @@
 "use client";
 
 import type { BriefFlag } from "@sourcelens/shared";
+import { cn } from "cn";
 import { FileWarningIcon, ShieldAlertIcon, TableIcon } from "lucide-react";
 
+import { HIT_AREA_INLINE, HIT_AREA_SMALL } from "@/components/answer/hit-area";
 import { StatusLine } from "@/components/common/status-line";
 import { flagSentence } from "@/components/workspace/document-status";
 import { formatCount } from "@/lib/format";
 
 const MAX_PAGE_REFS = 8;
 
-/** "p. 9" or "pp. 9, 12 and 3 more", each number a control that opens its page in the reader. */
+/**
+ * "p. 9" or "pp. 9, 12 and 3 more", each number a control that opens its page in the reader. A
+ * number is a few pixels wide, so its hit area is larger than it looks (answer/hit-area.ts).
+ */
 export function PageRefs({
   pages,
   onOpenPage,
@@ -30,7 +35,10 @@ export function PageRefs({
             type="button"
             aria-label={`Open page ${page}`}
             onClick={() => onOpenPage(page)}
-            className="cursor-pointer text-primary underline decoration-1 underline-offset-3 hover:decoration-2"
+            className={cn(
+              "cursor-pointer text-primary underline decoration-1 underline-offset-3 hover:decoration-2",
+              shown.length === 1 ? HIT_AREA_SMALL : HIT_AREA_INLINE,
+            )}
           >
             {page}
           </button>

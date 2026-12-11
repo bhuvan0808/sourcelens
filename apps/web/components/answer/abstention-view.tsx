@@ -1,10 +1,12 @@
 "use client";
 
 import type { Abstention, ClosestPassage } from "@sourcelens/shared";
+import { cn } from "cn";
 import { TriangleAlertIcon } from "lucide-react";
 
 import { closestJumpKey, closestTarget } from "@/components/answer/citation-numeral";
 import { abstentionCopy } from "@/components/answer/copy";
+import { HIT_AREA_ROW } from "@/components/answer/hit-area";
 import { Button } from "@/components/ui/button";
 import type { JumpTarget } from "@/lib/jump";
 
@@ -94,7 +96,10 @@ function ClosestItem({
         aria-current={active ? "true" : undefined}
         aria-label={`Closest passage ${position}: ${passage.documentTitle}, page ${passage.page}`}
         onClick={onJump}
-        className="max-w-full cursor-pointer text-left type-meta wrap-break-word text-primary underline decoration-1 underline-offset-3 hover:decoration-2"
+        className={cn(
+          "max-w-full cursor-pointer text-left type-meta wrap-break-word text-primary underline decoration-1 underline-offset-3 hover:decoration-2",
+          HIT_AREA_ROW,
+        )}
       >
         {`${passage.documentTitle} · p. ${passage.page}`}
       </button>

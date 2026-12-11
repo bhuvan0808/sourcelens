@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { HIT_AREA_ROW } from "@/components/answer/hit-area";
 import { SOURCE_LABELS, SourceIcon } from "@/components/shell/source-icon";
 import { Badge } from "@/components/ui/badge";
 import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress";
@@ -182,7 +183,7 @@ export function DocumentHeader({
           <button
             type="button"
             onClick={() => onOpenPage(Math.min(...instructionPages))}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md type-meta text-foreground-soft underline decoration-border-strong decoration-1 underline-offset-3 hover:text-foreground"
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md type-meta text-foreground-soft underline decoration-border-strong decoration-1 underline-offset-3 hover:text-foreground ${HIT_AREA_ROW}`}
           >
             <ShieldAlertIcon aria-hidden="true" className="size-3.5 shrink-0 text-status-warning" />
             {instructionWarning(instructionPages)}

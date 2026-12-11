@@ -155,6 +155,12 @@ export interface StartRunInput {
   question: string;
   documentIds: readonly string[];
   conversationId: string | null;
+  /**
+   * The conversation on screen was never saved (its first question was stopped or failed, so the
+   * server does not know its id): ask without the id. The run still belongs to the view it was
+   * asked in, and moves to the conversation the server starts, like any first question.
+   */
+  unsavedConversation?: boolean;
   ownerId: string | null;
   baseCount: number;
   queryClient: QueryClient;
@@ -174,7 +180,7 @@ export function startRun(input: StartRunInput): boolean {
       question: input.question,
       documentIds: [...input.documentIds],
       originConversationId: input.conversationId,
-      conversationId: input.conversationId,
+      conversationId: input.unsavedConversation ? null : input.conversationId,
       reported: false,
       acknowledged: false,
       detached: false,
@@ -209,7 +215,9 @@ function streamError(event: {
 async function execute(key: string, abort: AbortController, input: StartRunInput): Promise<void> {
   const request: AskRequest = {
     question: input.question,
-    ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+    ...(input.conversationId && !input.unsavedConversation
+      ? { conversationId: input.conversationId }
+      : {}),
     ...(input.documentIds.length > 0 ? { documentIds: [...input.documentIds] } : {}),
   };
   let steps: StepState = EMPTY_STEPS;

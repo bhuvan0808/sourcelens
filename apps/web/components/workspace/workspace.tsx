@@ -74,6 +74,9 @@ const PANEL_MIN_PX = 340;
 const PANEL_MAX_SHARE = "60%";
 const VIEWER_MIN_PX = 320;
 
+/** The browser tab reads "<document title> · SourceLens" (the root layout's title template). */
+const TITLE_SUFFIX = " · SourceLens";
+
 type MobileView = "document" | "panel";
 
 /** Why the reader closed the document it was showing. */
@@ -113,6 +116,7 @@ export function Workspace() {
   const isDesktop = useMediaQuery("(min-width: 64rem)");
   const online = useOnline();
   const rootRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<HTMLElement>(null);
   const briefToggleRef = useRef<HTMLButtonElement>(null);
   const runs = useToolRuns();
 
@@ -208,6 +212,10 @@ export function Workspace() {
   }, [jump]);
   const nonce = useRef(0);
   const [briefOpen, setBriefOpen] = useState(false);
+  const briefOpenRef = useRef(false);
+  useEffect(() => {
+    briefOpenRef.current = briefOpen;
+  }, [briefOpen]);
   const [returnTo, setReturnTo] = useState<"brief" | "panel" | null>(null);
   const [askSignal, setAskSignal] = useState<AskSignal | null>(null);
   const askId = useRef(0);
@@ -227,6 +235,14 @@ export function Workspace() {
     setRemembered({ id: docId, title: liveTitle });
   }
   const title = liveTitle ?? (docId && remembered?.id === docId ? remembered.title : null);
+
+  // The browser tab names the open document. The title is the API's value, read from the
+  // database, never model output. Checked on every render, so a navigation that re-applies the
+  // page's own title ("Workspace") is corrected by the next one.
+  useEffect(() => {
+    const wanted = `${title ?? "Workspace"}${TITLE_SUFFIX}`;
+    if (document.title !== wanted) document.title = wanted;
+  });
 
   // ---------- The open document is deleted ----------
 
@@ -425,15 +441,28 @@ export function Workspace() {
     [setParams],
   );
 
-  // Esc clears the pinned highlight: from inside the workspace or with nothing focused, never
-  // while typing and never inside a popup.
+  // Esc closes the brief while it covers the reader (from the document pane, or with nothing
+  // focused); otherwise it clears the pinned highlight, from inside the workspace or with nothing
+  // focused. Never while typing and never inside a popup.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || isTextField(event.target)) return;
-      if (!jumpRef.current) return;
       const target = event.target;
+      const nothingFocused = target === document.body;
+      const viewer = viewerRef.current;
+      if (
+        briefOpenRef.current &&
+        viewer !== null &&
+        viewer.getClientRects().length > 0 &&
+        (nothingFocused || (target instanceof Element && viewer.contains(target)))
+      ) {
+        event.preventDefault();
+        closeBrief();
+        return;
+      }
+      if (!jumpRef.current) return;
       const inside =
-        target === document.body ||
+        nothingFocused ||
         (target instanceof Element && (rootRef.current?.contains(target) ?? false));
       if (!inside) return;
       event.preventDefault();
@@ -441,7 +470,7 @@ export function Workspace() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [closeBrief]);
 
   // ---------- Rendering ----------
 
@@ -572,13 +601,17 @@ export function Workspace() {
       default:
         return (
           <div className="relative h-full min-h-0">
-            <ReaderPane
-              document={detail}
-              request={jump}
-              toolbarStart={toolbarStart}
-              onShownVersion={onShownVersion}
-              onOpenPage={onReaderPage}
-            />
+            {/* Covered by the brief, the reader is inert: Tab does not walk through controls
+                nobody can see, and assistive technology skips them. */}
+            <div inert={briefOpen} className="h-full min-h-0">
+              <ReaderPane
+                document={detail}
+                request={jump}
+                toolbarStart={toolbarStart}
+                onShownVersion={onShownVersion}
+                onOpenPage={onReaderPage}
+              />
+            </div>
             <BriefPanel
               hidden={!briefOpen}
               document={detail}
@@ -623,7 +656,7 @@ export function Workspace() {
   }
 
   const viewerPane = (
-    <section aria-label="Document" className="flex h-full min-h-0 flex-col bg-card">
+    <section ref={viewerRef} aria-label="Document" className="flex h-full min-h-0 flex-col bg-card">
       {detail ? (
         <DocumentHeader
           document={detail}
@@ -702,7 +735,8 @@ export function Workspace() {
             ))}
           </TabsList>
         </div>
-        <TabsContent value="chat" keepMounted className="flex min-h-0 flex-col">
+        {/* A tab panel is a Tab stop and fills its pane, so its focus ring is drawn inside it. */}
+        <TabsContent value="chat" keepMounted className="flex min-h-0 flex-col focus-ring-inset">
           <ChatHeader
             conversations={conversations}
             scopeIds={scopeIds}
@@ -725,7 +759,7 @@ export function Workspace() {
             key={tab.value}
             value={tab.value}
             keepMounted
-            className="flex min-h-0 flex-col"
+            className="flex min-h-0 flex-col focus-ring-inset"
           >
             <ToolPanel
               kind={tab.value}
@@ -766,10 +800,14 @@ export function Workspace() {
               </TabsTrigger>
             </TabsList>
           </div>
-          <TabsContent value="document" keepMounted className="flex min-h-0 flex-col">
+          <TabsContent
+            value="document"
+            keepMounted
+            className="flex min-h-0 flex-col focus-ring-inset"
+          >
             {viewerPane}
           </TabsContent>
-          <TabsContent value="panel" keepMounted className="flex min-h-0 flex-col">
+          <TabsContent value="panel" keepMounted className="flex min-h-0 flex-col focus-ring-inset">
             {panelPane}
           </TabsContent>
         </Tabs>

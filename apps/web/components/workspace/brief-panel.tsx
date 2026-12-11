@@ -68,7 +68,7 @@ export function BriefPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex max-w-measure flex-col gap-8 px-6 py-8 md:px-8">
           <header className="flex flex-col gap-2">
-            <h2 id={headingId} className="type-title text-foreground">
+            <h2 id={headingId} className="type-title wrap-break-word text-foreground">
               {document.title}
             </h2>
             <MonoMeta
@@ -84,7 +84,13 @@ export function BriefPanel({
 
           {flags.length > 0 && <BriefFlags flags={flags} onJumpToPage={onJumpToPage} />}
 
-          <BriefBody brief={brief} activeJumpKey={activeJumpKey} onJump={onJump} onAsk={onAsk} />
+          <BriefBody
+            brief={brief}
+            isSample={document.isSample}
+            activeJumpKey={activeJumpKey}
+            onJump={onJump}
+            onAsk={onAsk}
+          />
         </div>
       </div>
     </section>
@@ -114,15 +120,27 @@ function BriefFlags({
 
 function BriefBody({
   brief,
+  isSample,
   activeJumpKey,
   onJump,
   onAsk,
 }: {
   brief: Brief | null;
+  /** A built-in sample: these never get a brief (apps/api/src/brief/job.ts). */
+  isSample: boolean;
   activeJumpKey: string | null;
   onJump: (target: JumpTarget) => void;
   onAsk: (question: string) => void;
 }) {
+  if (!brief && isSample) {
+    return (
+      <StatusLine tone="neutral">
+        Sample documents come without a brief. Add a document of your own to see one. Asking works
+        as usual, and every answer is checked against the document.
+      </StatusLine>
+    );
+  }
+
   if (!brief) {
     return (
       <StatusLine tone="neutral">
