@@ -45,7 +45,7 @@ const GROUPS: readonly PartyGroup[] = [
         role: ["Hosting for the web app and the API", "Tokyo (hnd1)"],
         receives: "Everything the API processes, in memory only, and the pages you load.",
         terms:
-          "Runtime logs are kept for 1 hour. SourceLens writes no document text, questions or answers to its logs.",
+          "Runtime logs are kept for a limited time set by Vercel’s plan. SourceLens writes no document text, questions or answers to its logs.",
         afterDeletion: "Nothing. It stores none of your data.",
       },
       {

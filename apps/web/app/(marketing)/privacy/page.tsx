@@ -108,7 +108,7 @@ const CANNOT_REACH: readonly RuledItem[] = [
   },
   {
     lead: "Provider logs.",
-    body: "Supabase keeps API and database logs for 1 day, and Vercel keeps runtime logs for 1 hour. They expire on the provider’s schedule, not when you delete. SourceLens never writes document text to its own logs or puts it in URLs.",
+    body: "Supabase keeps API and database logs for 1 day, and Vercel keeps runtime logs for a limited time set by its plan. They expire on the provider’s schedule, not when you delete. SourceLens writes no document text, questions or answers to its own logs, and never puts document text or questions in URLs.",
   },
   {
     lead: "Backups.",
@@ -265,8 +265,8 @@ export default function PrivacyPage() {
       <section aria-labelledby="signing-in" className="mt-16">
         <SectionTitle id="signing-in">Signing in</SectionTitle>
         <p className="mt-6 max-w-measure type-reading text-foreground">
-          Continue with Google uses Google only to sign you in. Try as guest creates an anonymous
-          workspace after a bot check by Cloudflare Turnstile. It holds up to{" "}
+          Continue with Google uses Google only to sign you in. Try as guest runs Cloudflare’s
+          Turnstile check in your browser, then creates an anonymous workspace. It holds up to{" "}
           {pluralize(GUEST.maxDocuments, "document")} and is deleted{" "}
           {pluralize(GUEST.workspaceDays, "day")} after its last use.
         </p>

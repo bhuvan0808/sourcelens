@@ -44,7 +44,8 @@ export function SectionHeading({
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-full bg-primary" />
-      <h2 id={id} className="scroll-mt-20 type-title text-foreground">
+      {/* <html> has scroll-padding-top for the sticky top bar; this adds 16 px of air under it. */}
+      <h2 id={id} className="scroll-mt-4 type-title text-foreground">
         {children}
       </h2>
     </div>

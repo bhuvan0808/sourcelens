@@ -58,7 +58,7 @@ export const ANSWER_STEPS: readonly AnswerStep[] = [
     title: "Select",
     label: "Select",
     kind: "Code",
-    body: "Drops overlapping passages, adds a neighbour when a passage stops mid-thought and keeps table rows with their headers, up to about 6,000 tokens of evidence.",
+    body: "Takes the passages in rank order, skips duplicates and keeps at most 10 passages and 6,000 tokens of evidence for the writer.",
   },
   {
     id: "write",

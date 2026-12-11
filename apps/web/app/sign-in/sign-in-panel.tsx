@@ -2,7 +2,7 @@
 
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { PLAN_LIMITS } from "@sourcelens/shared";
-import { LockKeyholeIcon, UserRoundIcon } from "lucide-react";
+import { LoaderCircleIcon, LockKeyholeIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -123,10 +123,10 @@ export function SignInPanel({
   };
 
   let guestStatus = "";
-  if (pending === "guest") guestStatus = "Starting your guest session.";
+  if (pending === "guest") guestStatus = "Starting your guest session…";
   else if (captchaState === "failed")
     guestStatus = "The security check could not run. Reload the page, or continue with Google.";
-  else if (captchaState === "loading") guestStatus = "Running a quick security check.";
+  else if (captchaState === "loading") guestStatus = "Running a quick security check…";
   else guestStatus = "Security check passed.";
 
   return (
@@ -149,9 +149,10 @@ export function SignInPanel({
           onClick={continueWithGoogle}
           disabled={pending !== null}
           focusableWhenDisabled
+          aria-busy={pending === "google" || undefined}
         >
           <GoogleG className="size-5" />
-          {pending === "google" ? "Opening Google" : "Continue with Google"}
+          {pending === "google" ? "Opening Google…" : "Continue with Google"}
         </Button>
         <p className="text-center type-ui-sm text-muted-foreground">
           Your workspace stays until you delete it: up to {pluralize(user.maxDocuments, "document")}
@@ -200,9 +201,18 @@ export function SignInPanel({
           onClick={continueAsGuest}
           disabled={!captchaToken || pending !== null}
           focusableWhenDisabled
+          aria-busy={pending === "guest" || undefined}
         >
-          <UserRoundIcon aria-hidden="true" data-icon="inline-start" />
-          {pending === "guest" ? "Starting" : "Try as guest"}
+          {pending === "guest" ? (
+            <LoaderCircleIcon
+              aria-hidden="true"
+              data-icon="inline-start"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <UserRoundIcon aria-hidden="true" data-icon="inline-start" />
+          )}
+          {pending === "guest" ? "Starting…" : "Try as guest"}
         </Button>
         <p className="text-center type-ui-sm text-muted-foreground">
           {pluralize(guest.maxDocuments, "document")} up to {formatBytes(guest.maxFileBytes)} and{" "}
@@ -223,13 +233,15 @@ export function SignInPanel({
       <div className="flex flex-col items-center gap-1.5 border-t border-border pt-5 text-center">
         <p className="flex items-center gap-1.5 type-meta text-muted-foreground">
           <LockKeyholeIcon aria-hidden="true" className="size-3.5" />
-          Guest sign-in is protected by Cloudflare Turnstile.
+          Guest sign-in runs Cloudflare’s Turnstile check in your browser.
         </p>
         <p className="type-ui-sm text-muted-foreground">
           How your documents are handled:{" "}
+          {/* A short word in a sentence: its hit area grows around it (24 px, 44 px for touch)
+              and nothing moves. */}
           <DocumentLink
             href="/privacy"
-            className="text-link underline underline-offset-3 hover:decoration-2"
+            className="relative text-link underline underline-offset-3 after:absolute after:top-1/2 after:left-1/2 after:size-full after:min-h-6 after:-translate-1/2 hover:decoration-2 pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11"
           >
             Privacy
           </DocumentLink>
