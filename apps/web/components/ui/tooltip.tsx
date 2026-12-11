@@ -38,7 +38,9 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md border border-border-strong bg-popover px-2 py-1 type-ui-sm text-popover-foreground shadow-raised duration-150 ease-out has-data-[slot=kbd]:pr-1 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 **:data-[slot=kbd]:border-muted-foreground **:data-[slot=kbd]:bg-transparent **:data-[slot=kbd]:text-foreground-soft",
+            // Fades only (DESIGN.md section 9). `data-instant`: the next tooltip in a group, and one
+            // shown for keyboard focus, appear without the fade.
+            "z-50 inline-flex w-fit max-w-xs items-center gap-1.5 rounded-md border border-border-strong bg-popover px-2 py-1 type-ui-sm text-popover-foreground shadow-raised transition-opacity duration-150 ease-out has-data-[slot=kbd]:pr-1 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:opacity-0 **:data-[slot=kbd]:border-muted-foreground **:data-[slot=kbd]:bg-transparent **:data-[slot=kbd]:text-foreground-soft",
             className,
           )}
           {...props}

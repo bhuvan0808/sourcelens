@@ -5,12 +5,26 @@ import { cn } from "cn";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
 
-/** Menus float: white, border, 12 px radius, raised; items 8 px radius, primary-soft when highlighted. */
+/**
+ * Menus float (DESIGN.md section 6): `popover` surface, border, 12 px radius, raised; items 8 px
+ * radius.
+ *
+ * Motion (DESIGN.md section 9): the popup only fades, as a CSS transition on opacity between Base
+ * UI's `data-starting-style` and `data-ending-style`. Nothing scales or moves and no overflow
+ * changes while it closes, so the text inside stays still and sharp, an inner scrollbar stays put,
+ * and a menu closed while it is still opening fades back from where it was. `data-instant` (opened
+ * with the keyboard, closed with Escape) skips the fade.
+ */
 const popupClass =
-  "z-50 max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-raised duration-180 ease-out outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-98";
+  "z-50 max-h-(--available-height) overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-raised outline-none transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-instant:transition-none data-starting-style:opacity-0";
 
+/**
+ * The highlighted row is violet 24% (`bg-primary/24`): the `hover` token is mixed for the card
+ * surface and is only 1.05:1 on `popover`. Muted icons and second lines turn `foreground-soft` on
+ * it, so the highlighted row has more contrast than the rest, not less.
+ */
 const itemClass =
-  "group/dropdown-menu-item relative flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 py-2 type-ui text-foreground outline-none select-none focus-ring-inset focus:bg-accent data-highlighted:bg-accent data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+  "group/dropdown-menu-item relative flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 py-2 type-ui text-foreground outline-none select-none focus-ring-inset focus:bg-primary/24 data-highlighted:bg-primary/24 data-inset:pl-9 data-disabled:pointer-events-none data-disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&[data-highlighted]_.text-muted-foreground]:text-foreground-soft";
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -136,7 +150,7 @@ function DropdownMenuSubTrigger({
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
-      className={cn(itemClass, "data-popup-open:bg-accent", className)}
+      className={cn(itemClass, "data-popup-open:bg-primary/24", className)}
       {...props}
     >
       {children}

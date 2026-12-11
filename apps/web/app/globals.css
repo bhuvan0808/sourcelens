@@ -100,7 +100,7 @@
   /* Motion (DESIGN.md section 9). Mirrored for Motion in lib/motion.ts. */
   --duration-hover: 150ms;
   --duration-small: 180ms;
-  --duration-sweep: 300ms;
+  --duration-panel: 200ms; /* the docked sidebar and the mobile sheet */
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -695,6 +695,38 @@
     @apply bg-background font-sans text-foreground antialiased;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* The top bar is sticky: keep anything scrolled into view (keyboard focus, #anchors) below it. */
+    scroll-padding-top: calc(var(--top-bar-height) + 0.5rem);
+    /* A tap flashes brand violet, not the browser's grey or blue. */
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--sl-violet) 20%, transparent);
+  }
+
+  /* With a mouse or trackpad the page does not rubber-band; touch keeps the system behaviour. */
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  /* No double-tap zoom (and no tap delay) on controls. Pinch-zoom and panning still work. */
+  :where(
+    a,
+    button,
+    input,
+    label,
+    select,
+    summary,
+    textarea,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"]
+  ) {
+    touch-action: manipulation;
   }
 
   body {
@@ -812,6 +844,16 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /*
+   * Base UI's Collapsible panel reads both durations to decide how to animate, and warns when it
+   * finds both. Ours opens and closes without motion, so here both are zero, as they are without
+   * this block.
+   */
+  [data-slot="collapsible-content"] {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: end of the reduced-motion reset. */

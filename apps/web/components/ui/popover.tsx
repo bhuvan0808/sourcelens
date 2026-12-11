@@ -33,7 +33,8 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 flex w-72 max-w-(--available-width) origin-(--transform-origin) flex-col gap-3 rounded-xl border border-border bg-popover p-4 type-ui text-popover-foreground shadow-raised duration-180 ease-out outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-98",
+            // Fades only (DESIGN.md section 9): no scale, so the text inside stays still and sharp.
+            "z-50 flex w-72 max-w-(--available-width) flex-col gap-3 rounded-xl border border-border bg-popover p-4 type-ui text-popover-foreground shadow-raised outline-none transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-instant:transition-none data-starting-style:opacity-0",
             className,
           )}
           {...props}
