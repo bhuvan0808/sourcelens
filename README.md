@@ -28,7 +28,7 @@ SourceLens is the ViralLens take-home, "Chat With Your Documents". You add a PDF
 
 ## Try it in two minutes
 
-1. Open the [live demo](https://sourcelens-app.vercel.app) and press **Try it with sample documents** under the tool card. It starts a guest session behind a Cloudflare check and opens a 7-page supplier agreement; a 10-page annual-report excerpt is added beside it. To sign in first, use **Get started**, then **Try as guest** or **Continue with Google**.
+1. Open the [live demo](https://sourcelens-app.vercel.app) and press **Try it with sample documents** under the tool card. It runs Cloudflare's Turnstile check in your browser, starts a guest session and opens a 7-page supplier agreement; a 10-page annual-report excerpt is added beside it. To sign in first, use **Get started**, then **Try as guest** or **Continue with Google**.
 2. When the document header says **Ready**, ask in the **Chat** tab: `Within how many days must the Buyer pay an undisputed invoice?` Progress steps show while the answer is written and checked.
 3. Click the coral citation number in the answer. The reader jumps to page 2 and highlights the cited lines.
 4. Ask something the agreement does not say: `What discount does the Buyer receive for paying an invoice early?` The reply is an abstention that lists the closest passages, not a guess.
@@ -83,6 +83,8 @@ flowchart LR
 ```
 
 A **unit** is one sentence of a passage or one table row: the smallest thing a sentence can cite. The writer returns JSON in a fixed shape, each sentence with one to three unit IDs and a quote. Code then checks the format, that every ID exists, that the quote is in the cited text, and that every number in the sentence appears in the cited units or their headings. The judge sees only the question, the sentence and the text it cites, and keeps only what it labels "supported". A dropped sentence is never rewritten and shown. The tools run the same checks in plain code rather than on the graph.
+
+The diagram is simplified: the graph has ten nodes (guard, plan, retrieve, select, write, check, judge, decide, recheck, reveal), drawn with every edge in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 The bounds are code (`packages/shared/src/limits.ts`, `apps/api/src/answer/bounds.ts`, `apps/api/src/tools/run.ts`):
 
@@ -145,6 +147,8 @@ TypeScript and ESM on Node 24, in npm workspaces: `apps/web`, `apps/api` and `pa
 | Embeddings | Cloudflare Workers AI `bge-small-en-v1.5`, 384 dimensions | Cloudflare |
 | Tooling | Vitest 5.1.2, Biome 2.6.10, Playwright 1.65.2 | |
 
+The parts a reviewer usually asks about (the bot check, the answer graph, the model chain and its fallbacks, jobs, imports, deletion and limits) are written up with file references in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 <details>
 <summary><b>Decisions and trade-offs</b></summary>
 
@@ -199,8 +203,31 @@ Every party that receives document text is named here, with the terms recorded i
 
 - **Your files and links.** Word, PowerPoint, text, Markdown, CSV and HTML files are converted in your browser: the original file never leaves your device, only the text blocks read from it. A web page is fetched by our server, never by a model. A YouTube link goes to Gemini's free tier only after you allow it, and only in countries where that tier may be used (`apps/api/src/llm/eligibility.ts`, which leaves out the EEA, Switzerland and the UK); the receipt of that video then lists Google.
 - **Consent.** Free providers run only after an opt-in: one switch for Groq and OpenRouter free models with an "18 or older" confirmation, and a separate switch for Gemini that relays Google's terms. Consent counts only for the version of the text you saw. When every document in scope is a built-in sample, free providers may answer without it and receive no conversation history.
+- **Fallbacks.** Paid models come first: the writer is `openai/gpt-6-luna` with `anthropic/claude-haiku-5.5` behind it, the judge `google/gemini-4-hydrogen` with `google/gemini-3.1-flash-lite` and Haiku behind it. Free models (Gemini, an OpenRouter free model, Groq) come after those, and only with consent or for the samples. The judge is always from another model family than the writer; when none is available the reply is "The answer could not be checked". The order, what triggers each fallback and the circuit breakers are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 4.
 - **Provenance.** Every answer and tool result shows which provider and model wrote it and which checked it.
 - **What deletion cannot reach.** Copies you downloaded, and text a provider kept under its own terms: abuse-monitoring copies at OpenRouter's upstreams, Groq's logs, and everything sent to Gemini's free tier. Each receipt names the companies that received excerpts of the deleted document.
+
+## Running costs
+
+The whole model budget is one OpenRouter key with a limit of 5 US dollars a month. On 10 December 2026 it had used 0.47: 0.21 in production (143 model calls) and the rest in local testing and screenshots. Hosting, the database, embeddings and the free fallback providers cost nothing.
+
+| One run | Measured cost (US dollars) |
+|---|---|
+| A chat question, answered | 0.003 to 0.006 |
+| A chat question that ends in "not found" | usually under 0.001 |
+| Summary, Flashcards or Slides | 0.017 to 0.027 |
+| AI Writer or Research | 0.006 to 0.008 |
+| A Document Brief, once per uploaded document | about 0.019 |
+
+About three quarters of a run is the judge: it is priced at 1.50 and 7.50 dollars per million tokens in and out, against 0.10 and 0.50 for the writer (`apps/api/src/llm/models.ts`). Independent checking is what the money buys.
+
+Three guards in code keep a public demo inside the budget (`apps/api/src/llm/budget-math.ts`; defaults in `apps/api/src/llm/config.ts`):
+
+- **A daily cap of 1 dollar.** That is about 250 chat questions, or about 45 Summary, Flashcards or Slides runs, a day. At the cap, paid answering stops until 00:00 UTC; people who allowed free providers carry on with those.
+- **Economy mode below 1 dollar left on the key.** The judge changes from Gemini 4 Hydrogen to Claude Haiku 5.5, still a different model family from the writer, and no new Document Briefs are written. The writer and every check stay the same.
+- **A floor at 0.25 dollars left.** Paid calls stop until the key's limit resets with the new month.
+
+Before every paid call the app also checks that the worst-case price of that call fits under both the cap and the floor. Per person, a Google account gets 10 paid questions a day and a guest 3, and all guests together share 25, so a few visitors cannot use up the day. A month's 5 dollars is therefore about 1,000 chat questions, or about 200 Summary, Flashcards or Slides runs, or a mix of the two.
 
 ## Run it locally
 
@@ -230,7 +257,7 @@ Open <http://localhost:3000> and use **Try as guest**; Google sign-in is not con
 - **Two Vercel projects from this repository:** the web app (Root Directory `apps/web`) and the API (Root Directory `apps/api`), both on Node 24 in `hnd1` (Tokyo), next to the database. Each `vercel.json` installs and builds from the repository root (`npm run build:web`, `npm run build:api`), because both need `packages/shared`.
 - **The API is built from compiled output.** `npm run build:api` compiles with `tsc`, and `apps/api/vercel.json` sets `"outputDirectory": "dist"`, so Vercel's Express preset runs `dist/index.js`. Its own TypeScript pass resolved imports as CommonJS and rejected a valid ESM import; the fix was checked by running Vercel's builder in a Linux container. The function has a 300-second limit and cancellation support.
 - **Migrations** live in `supabase/migrations` and are pushed with `npm run db:push`; nothing migrates at runtime, and an applied migration is never edited. All five files were applied to the hosted project on 10 December 2026, the fifth (`20261210030000_sources_and_folders.sql`, source kinds and folders) before the redesign was deployed.
-- **Secrets, by name only.** API: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `WEB_ORIGIN`, `API_PUBLIC_URL`, `JOB_RUNNER_SECRET`, `CRON_SECRET`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`. Web: the five `NEXT_PUBLIC_*` names in `apps/web/.env.example`. Supabase Vault: `job_runner_url`, `job_runner_secret`. GitHub Actions: `CRON_SECRET`, `KEEPALIVE_URL`. Placeholders and defaults are in `.env.example`.
+- **Secrets, by name only.** API: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `WEB_ORIGIN`, `API_PUBLIC_URL`, `JOB_RUNNER_SECRET`, `CRON_SECRET`, `OPENROUTER_API_KEY`, `OPENROUTER_FREE_API_KEY` (optional, used only for `:free` models, and not set in production), `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`. Web: the five `NEXT_PUBLIC_*` names in `apps/web/.env.example`. Supabase Vault: `job_runner_url`, `job_runner_secret`. GitHub Actions: `CRON_SECRET`, `KEEPALIVE_URL`. Placeholders and defaults are in `.env.example`.
 - **Keep-alive.** `.github/workflows/keepalive.yml` calls `/internal/cron/tick` every 6 hours and Vercel cron once a day, so the free database is not paused for inactivity.
 - **Trial hosting.** The plan was Vercel's free Hobby plan; the projects run on a 14-day Pro trial that started on 10 December 2026, because the author's Hobby account had almost no compute allowance left. The live demo may stop after about 24 December 2026; the app still runs locally with the commands above.
 
@@ -265,9 +292,9 @@ The golden set (`eval/golden.json`) has 30 questions: 9 prose, 6 table and numer
 - **The two wrong refusals** (`table-01`, `table-02`) are on a balance sheet that crosses a page break. The rows are stored correctly; the writer's sentence added a detail the cited row does not state (the year from the question, or the group label "non-current", which sits on its own row), and the checks dropped it. The user saw "I could not find this in your documents", which is also the wrong message for that case.
 - **One answer was in the wrong language.** `prose-01`, asked in English, was answered in Spanish, with the right figure and a valid citation. No check looks at the language of a sentence.
 - **A first three-question run** (`eval/results/20261210T100423Z.md`) refused two of three answerable questions because the writer repeated the year from the question. The instruction that a sentence may not add a year, figure, name or subject from the question (commit `66275af`) fixed both.
-- **The first-event gate fails as measured:** 0.54 to 1.29 seconds, from a client in India to a function in Tokyo.
+- **The first-event gate fails as measured:** 0.54 to 1.28 seconds, from a client in India to a function in Tokyo.
 - **The AI's own reading of all 30 results** (not the human spot check): 27 as expected, 2 wrongly refused, 1 right but in the wrong language.
-- **Production smoke test, same day, by script:** guest sign-in; both samples indexed in 9 seconds through the deployed job runner; two questions answered in 5.4 and 6.1 seconds, each with one exact citation (prose on page 2, a table figure on page 6); account deletion accepted and the account gone about 4 seconds later. The live site's guest sign-in sits behind Cloudflare Turnstile, which did not complete for an automated browser, so the click-through was done against a local API connected to the hosted database.
+- **Production smoke test, same day, by script:** guest sign-in; both samples indexed in 9 seconds through the deployed job runner; two questions answered in 5.4 and 6.1 seconds, each with one exact citation (prose on page 2, a table figure on page 6); account deletion accepted and the account gone about 4 seconds later. The Turnstile widget on the live sign-in page did not complete in an automated browser, so the guest button stayed disabled there; the click-through was done against a local API connected to the hosted database.
 - **The review behind the attack tests** found 20 issues: 2 high, 7 medium and 11 low. The two high ones, a wrong quote for a citation spanning two passages and an upload link that still worked after deletion, are fixed with tests (`apps/api/src/answer/attack-trust.test.ts`, `apps/api/test/attack-tenancy.int.test.ts`).
 
 </details>
@@ -282,13 +309,15 @@ The golden set (`eval/golden.json`) has 30 questions: 9 prose, 6 table and numer
 - **No end-to-end tests in the repository.** `npm run test:e2e` is defined, but there is no Playwright configuration or test file; browser flows were walked with scripts kept outside the repository.
 - **Left out on purpose:** sharing between accounts, web search or any model tools, OCR of scanned pages (they are detected and reported), AI transcription of low-confidence tables, email and password sign-in, resumable uploads, a light/dark switch.
 - **Tried with real providers only once, on a local stack, and not measured:** on 10 December 2026 the five tools ran on the paid models and on the free chain (Groq, Gemini and OpenRouter free models), web page, Markdown and Word imports were indexed and asked about, and the web page got its Document Brief. All 147 citations checked over HTTP quoted the stored text exactly; the run found four limits that were too tight for the tools (three output-token caps and the number of citations the writer's parse accepted for one sentence), since raised. Timings come from one or two runs each.
-- **The YouTube import depends on Gemini's free tier, which is often overloaded.** On 10 December 2026 four imports in a row ended with Gemini's "high demand" error (503). The import now tries up to four times, with pauses of 3, 8 and 15 seconds; in a later check of its transcription step with the real provider (outside HTTP, without the database), the first attempt got a 503 and the second wrote the transcript, 55 seconds in all. A YouTube document has not yet been indexed and asked about through the app with the real provider. The 120- and 500-page indexing checks were not run, and the evaluation's human spot check was not done.
+- **The YouTube import depends on Gemini's free tier, which is often overloaded.** On 10 December 2026 four imports in a row ended with Gemini's "high demand" error (503). The import now tries up to four times, with pauses of 3, 8 and 15 seconds; in a later check of its transcription step with the real provider (outside HTTP, without the database), the first attempt got a 503 and the second wrote the transcript, 55 seconds in all. Late that day one import then ran end to end through the app on a local stack with the real provider: a 3-minute talk was transcribed on the first attempt in 11 seconds and indexed, and a question about it was answered with exact citations. That is a single run; no YouTube import was run on production in these checks. The 120- and 500-page indexing checks were not run, and the evaluation's human spot check was not done.
 
 <details>
 <summary><b>Known weaknesses and the biggest risks</b></summary>
 
 <br>
 
+- The bot check on guest sign-in is not enforced on the server yet. The Turnstile widget runs in the browser and its token goes to Supabase Auth with the sign-in, but Supabase's own CAPTCHA setting was still off for the hosted project on 11 December 2026 (`scripts/configure-supabase.ts --captcha` turns it on), so a script that skips the widget can still start a guest session. What bounds such a script: Supabase's hourly limit on anonymous sign-ins per address, the guest quotas, the 25 paid questions a day shared by all guests, and the 1-dollar daily cap.
+- The free fallback chain is fragile. Measured on 10 and 11 December 2026: every configured free model exists, and with both consents the chain answered chat questions and ran all five tools on a local stack (Gemini's free tier writing, Groq judging), every citation exact. But Groq's default judge is limited to about 1,000 tokens a minute on this key and sometimes returns invalid JSON, Gemini's free tier answers 503 in bursts, and two local tool runs failed (one hit the deadline, one could not be checked). Production has no OpenRouter free key, so without the Gemini consent its free tier is Groq alone, about one free run a minute for all users: there, one free chat answer and a Summary succeeded, a second chat could not be checked and Flashcards found no writer. The OpenRouter free key used locally reports 50 free requests a day, while the code assumes about 1,000 (`apps/api/src/llm/models.ts`), and one 429 closes that key until its reset. A failed free run ends in an honest "unavailable" or "could not be checked", never in an unchecked answer ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 4.7).
 - Saving an answer takes several database calls with a compensating delete, not one SQL transaction (`apps/api/src/repo/answers.ts`).
 - The web app's Content-Security-Policy is report-only until `CSP_MODE` is `enforce`, and the prerendered public pages allow inline scripts (`apps/web/lib/security/csp.ts`); those pages show no document text.
 - With asymmetric signing keys, a session signed out elsewhere is accepted on ordinary routes until its token expires, up to an hour; account deletion asks the Auth server first (`apps/api/src/http/auth.ts`).

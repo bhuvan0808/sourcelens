@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Status | Proposal for review. Nothing is built yet. |
+| Status | The plan written before the build, kept as the record of what was intended. It was a "proposal for review" written when nothing was built; the app is now built (note of 11 December 2026). `docs/DECISIONS.md` overrides this guide on models, hosting, embeddings, jobs, citations, budget and environment (its section 14 lists each superseded section), `docs/DESIGN.md` replaces sections 14.1 to 14.3, and `docs/ARCHITECTURE.md` describes what was built. Where this guide and the code differ, the code is right. |
 | Supersedes | `SourceLens_V2_Implementation_Guide.md` (left unchanged beside this file) |
 | Date | 9 December 2026. Every version number and price below was checked on that date. |
 | Evidence | `research_notes/SourceLens agentic RAG and UI stack/` (ten notes files, a source link for every claim) and `reports/SourceLens agentic RAG and UI stack.md` |
@@ -187,7 +187,7 @@ Code decides every transition, how many rounds are allowed and when to give up. 
 **LangGraph, yes, narrowly.** The research on this was clear that LangGraph adds no capability a loop cannot provide for a pipeline this size, and it ranked a hand-written runner as the lowest-risk option for a 48-hour build. I still recommend LangGraph, for three reasons:
 
 1. With intent routing, a corrective retrieval round and a lifecycle retry, the answer path has about a dozen nodes, three branches and two bounded cycles. A graph with typed state, a recursion limit, cancellation and a custom event stream is a fair fit.
-2. The diagram in the README and on the "how it works" page is generated from the compiled graph, so the documentation cannot drift from the code.
+2. The diagram in the README and on the "how it works" page is generated from the compiled graph, so the documentation cannot drift from the code. (As built: both diagrams are written by hand; what is generated from the compiled graph is the test snapshot `apps/api/src/answer/__snapshots__/policy.test.ts.snap`.)
 3. It is the tool reviewers at a company that sells agentic systems will recognise, and using it with restraint shows judgement in both directions.
 
 The restraint is the point, and it is written into the rules:
@@ -195,7 +195,7 @@ The restraint is the point, and it is written into the rules:
 - LangGraph is the runtime only. No LangChain loaders, splitters, retrievers, vector stores or chains. Parsing, chunking, retrieval, ranking and verification are our code.
 - The model is called through Anthropic's own SDK inside the nodes.
 - No checkpointer. A checkpointer copies retrieved text and drafts into its own tables at every step, which would be one more store to purge on deletion.
-- Tracing is off. The server refuses to start in production if a LangSmith or LangChain tracing variable is set.
+- Tracing is off. The server refuses to start in production if a LangSmith or LangChain tracing variable is set. (As built: this boot check was not written. Our code neither sets nor checks a tracing variable, so tracing is off only while none is set in the environment.)
 - Ingestion is not a graph. It is a durable job pipeline: graphs where there are decisions, a queue where there is durability.
 
 **The exit.** Nodes are `(state, deps) => Partial<State>` functions with unit tests and no framework imports. If the graph is not streaming end to end within 90 minutes of starting that step, swap the runtime for the hand-written runner and move on.
@@ -428,7 +428,7 @@ Three decisions are in that sketch:
 
 ### 6.5 Authentication in Express
 
-1. Read the bearer token. Verify it with `jose` against `https://<project>.supabase.co/auth/v1/.well-known/jwks.json` (signature, expiry, issuer, audience `authenticated`).
+1. Read the bearer token. Verify it with `jose` against `https://<project>.supabase.co/auth/v1/.well-known/jwks.json` (signature, expiry, issuer, audience `authenticated`). (As built: supabase-js `getClaims` does this check in `apps/api/src/http/auth.ts`; `jose` is installed but not imported.)
 2. Set `req.user = { id: sub, isGuest: is_anonymous }`. No route accepts an owner ID from the client.
 3. Build a request-scoped Supabase client with the publishable key and the user's token for all reads.
 4. For account deletion and identity linking, also call `getUser()`, which asks Supabase whether the session is still valid.
@@ -513,6 +513,8 @@ The free Supabase plan holds 1 GB of files and a 500 MB database for the whole p
 ---
 
 ## 8. The answer workflow
+
+> **As built (10 December 2026).** Ten nodes: guard, plan, retrieve, select, write, check, judge, decide, recheck, reveal. There is no `retrieve_broad` and no help reply; round 2 builds its queries in code without the planner; the route calls `graph.invoke` with `recursionLimit` 25 and nodes send progress through the per-request `emit`. The boot check for tracing variables in 8.7 was not built. See `docs/ARCHITECTURE.md` section 3.
 
 ```mermaid
 flowchart TD
@@ -635,7 +637,7 @@ The server sends a comment line every 15 seconds so proxies keep the connection 
 - Nodes emit progress with `config.writer(...)`; the route reads `graph.stream(input, { streamMode: "custom", signal, recursionLimit: 16 })`. Passing `signal` this way is not confirmed for 1.7 on a documentation page; check the installed typings, and if it is not accepted, use the run stream's own `abort()`.
 - `updates` and `values` stream modes are never forwarded to the browser; they contain passage text.
 - A unit test snapshots `drawMermaid()` so any change to the graph's shape shows up in review.
-- A boot check fails startup in production if `LANGSMITH_TRACING`, `LANGCHAIN_TRACING_V2` or a LangSmith API key is set.
+- A boot check fails startup in production if `LANGSMITH_TRACING`, `LANGCHAIN_TRACING_V2` or a LangSmith API key is set. (Not built: see the note under the section 8 heading.)
 - A boundary test fails the build if anything imports `langchain`, `@langchain/community`, `@langchain/textsplitters` or a LangChain provider package.
 
 ---
@@ -734,7 +736,7 @@ Errors share one shape, `{ error: { code, message, retryable } }`: 400 invalid i
 | Cost abuse on a public URL | Section 11.5 | Load test against a staging budget |
 | Stolen or stale session | Supabase sessions; one-hour access tokens (Supabase recommends the default and advises against going below five minutes); `getUser()` before account deletion | Integration test with a signed-out token |
 | Derived data outlives its source | Deletion cascade to saved answers; lifecycle recheck before every reveal; receipts verified against the database and bucket | Lifecycle suite |
-| Content leaks into logs or traces | A logger that accepts only allow-listed fields (IDs, counts, timings, verdicts, error codes); tracing variables refused at boot | A test that greps captured logs from the full end-to-end run for fixture sentences |
+| Content leaks into logs or traces | A logger that accepts only allow-listed fields (IDs, counts, timings, verdicts, error codes); tracing variables refused at boot (as built: that boot check was not written) | A test that greps captured logs from the full end-to-end run for fixture sentences |
 | Secrets in the repository | `.env` files git-ignored and blocked by a hook; GitHub secret scanning and push protection (automatic on public repositories); gitleaks in CI | CI |
 | Cross-site requests | The API uses bearer tokens, not cookies, so cross-site request forgery does not apply; CORS allows only the web origin | Integration test from a foreign origin |
 
@@ -773,7 +775,7 @@ The receipt and the privacy page say all of this in plain words.
 
 Layered from the outside in. Every layer is cheap; together they bound the worst day.
 
-1. **Bot check on guest sign-in.** Cloudflare Turnstile (free, no challenge limit). The token goes to `signInAnonymously({ options: { captchaToken } })` and Supabase verifies it. Supabase also limits anonymous sign-ins to 30 an hour per IP by default.
+1. **Bot check on guest sign-in.** Cloudflare Turnstile (free, no challenge limit). The token goes to `signInAnonymously({ options: { captchaToken } })` and Supabase verifies it. (As of 11 December 2026 Supabase's CAPTCHA setting is still off on the hosted project, so a sign-in without a token is not yet refused: `docs/DECISIONS.md` 2.4.) Supabase also limits anonymous sign-ins to 30 an hour per IP by default.
 2. **Burst limits in Express.** Per user, falling back to IP: 6 questions a minute, 10 uploads an hour. An in-memory store is enough with one API machine; counts reset on restart, which the daily quotas cover.
 3. **Quotas in Postgres.** Questions per day, documents, pages and storage per user (section 7.6), checked by `guard` and the upload route.
 4. **Global daily budget.** Spend is computed from each response's reported token usage at list prices and added up per day. At `DAILY_BUDGET_USD`, asking pauses until midnight UTC; reading and deleting keep working. Anthropic's own usage reports lag by hours, so this cannot be left to the provider.
@@ -880,6 +882,8 @@ The full contract is `SourceLens_DESIGN.md`. This section is the summary.
 
 ### 14.1 Direction: a reading room, not a dashboard
 
+> **Superseded on 10 December 2026** by `docs/DESIGN.md` and the brand kit (`sourcelens-brand-kit/sourcelens-brand/BRAND.md`): dark night `#0E081E`, violet for actions, coral for citations, Outfit and Inter. Sections 14.1 to 14.3 describe the first, light design and are kept as history; 14.4 is current.
+
 Ink on warm paper. One indigo for anything you can act on. Coral used like a highlighter pen, only ever on evidence. A serif for the things you read (headlines, answers, quotes), a quiet sans for the things you operate, and a monospace for metadata. Hairline rules and numbered sections instead of cards. Square corners. No chat bubbles, gradients, glows or glass.
 
 Palette and type come from two sources: ViralLens's own published CSS tokens for colour, and print conventions for everything else.
@@ -938,7 +942,7 @@ The look is "clear, friendly and fast" (`docs/DESIGN.md`, December 2026) in the 
 | **Lector** with pdf.js for the PDF pane | | A second toast, icon or animation library |
 | **lucide-react** icons (stroke 1.75); **react-markdown** with an allow-list | | Third-party brand assets: logos, names, copy or SVG files of other products |
 | **react-dropzone** for the home dropzone; **nuqs** for URL state; **TanStack Query** for API data | | |
-| **mammoth** (Word), **jszip** (PowerPoint and other zipped Office files) and **pptxgenjs**, each loaded with a dynamic `import()` only when that file type or tool is used, never in the first page load | | |
+| **mammoth** (Word), **jszip** (PowerPoint and other zipped Office files) and **pptxgenjs**, each loaded with a dynamic `import()` only when that file type or tool is used, never in the first page load. As built: Word files are read with jszip too; `mammoth` is installed but not used | | |
 
 Gradients and glow: a soft glow behind the home tool card (the brand gradient, blurred, static) and gradient hero words are allowed, at most one gradient element per page, never under body text and never on buttons (BRAND.md; on night, gradient words would need the indigo end, which is unreadable, so the home uses a plain white heading). No WebGL, particles or 3D.
 
@@ -1071,6 +1075,8 @@ Hours are from the start of the build, not from receiving the brief. If less tha
 ---
 
 ## 17. Deployment and operations
+
+> **Superseded.** Nothing runs on Fly.io. Deployment as built is in `docs/DECISIONS.md` 2.3 and the README.
 
 ### 17.1 Topology and monthly cost
 

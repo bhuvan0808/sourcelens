@@ -21,7 +21,10 @@ ships to the browser). `lib/env.ts` validates them when the app starts.
 
 ## Layout
 
-- `app/(marketing)`: public pages (home, how it works, privacy) with the marketing header and footer.
+- `app/(home)`: the home at `/`, for everyone, inside the app shell. Signed out, the sidebar shows
+  the sign-in card and nothing calls the API.
+- `app/(marketing)`: the two static public pages (how it works, privacy) with the marketing header
+  and footer.
 - `app/(app)`: signed-in pages (library, workspace, receipts, account). The layout checks the
   session on the server and provides the viewer to client components.
 - `app/sign-in`, `app/auth/callback`: Google and guest sign-in, and the OAuth return address.

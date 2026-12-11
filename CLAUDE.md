@@ -9,6 +9,8 @@ Read first, in this order of precedence:
 3. `docs/DESIGN.md`: before any interface work.
 4. `docs/ai-log.md`: add to it whenever you were wrong (see "AI log").
 
+`docs/ARCHITECTURE.md` describes what was built, part by part, with the files to read. It decides nothing: where it and the code differ, the code is right.
+
 ## Stack
 
 - TypeScript everywhere, ESM, Node 24. npm workspaces: `apps/web`, `apps/api`, `packages/shared`.
@@ -27,7 +29,7 @@ Exact versions are in `package.json` files and `docs/DECISIONS.md`.
 | `npm run dev` | Shared types (watch), API on :4000 and web on :3000 together |
 | `npm run check` | Typecheck, lint, unit tests. Must pass before a task is called done. |
 | `npm run test:integration` | Two-account isolation and lifecycle tests against local Supabase |
-| `npm run test:e2e` | Playwright flows and screenshots |
+| `npm run test:e2e` | Playwright flows and screenshots (defined; no Playwright configuration or test file is in the repository yet) |
 | `npm run eval` | Golden-set evaluation |
 | `npx supabase start` / `npx supabase db reset` | Local Supabase (Docker) / re-apply migrations |
 

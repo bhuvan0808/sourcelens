@@ -6,9 +6,9 @@ This record overrides `docs/IMPLEMENTATION.md` (V3, "the guide") on models, host
 
 - **Models.** OpenRouter key A ($5 a month) is primary: Luna plans and writes, Gemini 4 Hydrogen judges, Haiku 5.5 judges in economy mode. Free fallbacks (Groq, Gemini free, and OpenRouter `:free` on key B once key B is on key A's account) run only after opt-in, or for sample documents (D18, 3.7).
 - **Trust.** Code checks each sentence's IDs, quote and numbers; a judge from another model family checks support; the lifecycle recheck runs last. Nothing unchecked reaches the browser (section 5).
-- **Hosting, $0 a month.** Two Vercel Hobby projects in Tokyo (`hnd1`): web `sourcelens-app` (Next.js) and API `sourcelens-api` (Express). Supabase Free, also in Tokyo (`ap-northeast-1`). Cloudflare Workers AI embeddings and Turnstile (section 2).
+- **Hosting, $0 a month.** Two Vercel Hobby projects in Tokyo (`hnd1`): web `sourcelens-app` (Next.js) and API `sourcelens-api` (Express). Supabase Free, also in Tokyo (`ap-northeast-1`). Cloudflare Workers AI embeddings and Turnstile (section 2). As built: both projects run in a Vercel Pro trial team until 24 December 2026 (2.3).
 - **Ingestion.** Postgres jobs with leases, slices of about 270 seconds that chain themselves, and a pg_cron pump (section 7).
-- **Money.** A $1.00 daily cap, economy below $1.00 left, paid calls off below $0.25, per-user paid allowances: about 480 questions for each month's $5 (3.3).
+- **Money.** A $1.00 daily cap, economy below $1.00 left, paid calls off below $0.25, per-user paid allowances: about 480 questions for each month's $5 (3.3). As measured on 10 December 2026, a question costs about a third of the planning figure, so each month's $5 is about 1,000 questions (3.3).
 - **Privacy.** Section 2.6 names every party that receives data, and what deletion cannot reach.
 - **Before building.** Day-1 checks (0.1) and your open questions (0.2). Build plan: section 16.
 
@@ -64,7 +64,7 @@ New decisions are numbered D16 to D26. D5, D7 to D11 and D13 to D15 are unchange
 | D3 (replaces) | Models | Writer `openai/gpt-6-luna` (effort low), with `anthropic/claude-haiku-5.5` as fallback. Judge `google/gemini-4-hydrogen` (effort low, never none), with `google/gemini-3.1-flash-lite` as fallback. Economy and development judge `anthropic/claude-haiku-5.5`. Planner Luna (effort none). Brief Luna plus the judge chain. Free slots are in 3.1. | Haiku writer with an `openai/gpt-6.1-terra` judge | Luna has the best grounding evidence at its price (FACTS 76.7% against Haiku 5.5's 57.0%, both $0.10 / $0.50), strict JSON on all six endpoints including the ZDR ones, and about 12 s per writer call at low effort. Hydrogen is a different vendor with strong grounding. Terra is an OpenAI model like Luna, so the pair is never used. |
 | D4 (replaces) | Embeddings | Cloudflare Workers AI `@cf/baai/bge-small-en-v1.5`, `pooling: "cls"`, 384 dimensions, normalised in our code. No ONNX and no embedding fallback. | Local ONNX through Transformers.js (V3) | Vercel functions have fixed 2 GB memory and cold starts. It is the same model as V3, so `halfvec(384)` and the search SQL stay. It is free up to 10,000 neurons a day. |
 | D6 (amended) | Ingestion durability | Same `jobs` table. Step cursors, 330-second leases, at most one heavy job (ingest, brief) at a time. Slices yield before the function deadline and chain themselves. | pg-boss | Vercel has no always-on worker. A slice must end before 300 seconds. |
-| D12 (replaces) | Hosting | Two Vercel Hobby projects in `hnd1`: `sourcelens-app` (web, `sourcelens-app.vercel.app`) and `sourcelens-api` (`sourcelens-api.vercel.app`). Supabase Free in `ap-northeast-1`. Both regions are Tokyo. Cloudflare free (Workers AI, Turnstile). $0 a month. | Fly.io (V3, about $8 to $14 a month) | The user's $0 hosting rule. The Supabase project was created in Tokyo, and Hobby allows one function region, so the functions sit next to the database. `sourcelens.vercel.app` belongs to someone else. |
+| D12 (replaces) | Hosting | Two Vercel Hobby projects in `hnd1`: `sourcelens-app` (web, `sourcelens-app.vercel.app`) and `sourcelens-api` (`sourcelens-api.vercel.app`). Supabase Free in `ap-northeast-1`. Both regions are Tokyo. Cloudflare free (Workers AI, Turnstile). $0 a month. As built: a Vercel Pro trial team until 24 December 2026, not Hobby (2.3). | Fly.io (V3, about $8 to $14 a month) | The user's $0 hosting rule. The Supabase project was created in Tokyo, and Hobby allows one function region, so the functions sit next to the database. `sourcelens.vercel.app` belongs to someone else. |
 | D16 | LLM SDK | AI SDK 7 (`ai` 7.1.3) with native providers: `@openrouter/ai-sdk-provider` 3.1.0, `@ai-sdk/google` 4.0.136, `@ai-sdk/groq` 4.0.93. Not used: `ai-fallback`, the AI Gateway (never pass a bare model string), `@anthropic-ai/sdk`, `openai`. | `fetch` per provider | One call shape for four providers, with structured output, abort and usage. A bare string model ID would route through Vercel's AI Gateway. |
 | D17 | Provider chain | Failover lives in our code: an ordered slot list per role, an error classifier, and circuits stored in Postgres. No OpenRouter `models` arrays, and never a mix of paid and `:free` IDs. | OpenRouter `models` fallback | Credit errors (402 and 403) are raised before routing, so model fallback does not help. A paid model after a `:free` one is billed at the paid price. |
 | D18 | Fallback consent | Every free fallback needs an explicit opt-in, in two parts: one toggle for the no-training free providers (Groq, OpenRouter `:free`) with "I am 18 or older", and a second toggle for Google's free tier, with Google's own warning. Consent counts only for the text version the user saw (3.7). Exception: when every document in scope is a built-in sample, free slots run without consent, but get only the typed question, and Gemini still needs the 18+ confirmation. Gemini runs only for countries on an allow-list (Google's available regions minus the EEA, Switzerland and the UK); unknown countries are blocked. | One toggle for every free provider | Invariant 16. Google's terms ask that no sensitive, confidential or personal information reach its free tier, and limit it to adults in available regions. |
@@ -184,7 +184,7 @@ Root `package.json` scripts to add: `"build:web": "npm run build -w @sourcelens/
 - **Migrations:** `supabase/migrations/20261209000000_init.sql` was applied to the hosted project on 10 December 2026 and is never edited (`CLAUDE.md`). Section 8's deltas and this section's changes (the bucket limit, the `sourcelens-job-pump` schedule that replaces `sourcelens-kick-job-runner`, and `sourcelens-clean-cron-history`) go in `supabase/migrations/20261210000000_v31_deltas.sql`. Later changes go in further files with later timestamps. Push with `npm run db:push`; nothing migrates at runtime.
 - **Auth** (set on the hosted project on 10 December, except CAPTCHA):
   - Google provider and anonymous sign-ins on. Manual linking on, for the guest-to-Google upgrade (guide 6.5; 0.1 item 12).
-  - CAPTCHA protection with Turnstile: still off. It is switched on right after the Phase 1b sign-in page is deployed (section 16). Sign-in calls run in the browser, because the Turnstile token is created there.
+  - CAPTCHA protection with Turnstile: still off. It is switched on right after the Phase 1b sign-in page is deployed (section 16). Sign-in calls run in the browser, because the Turnstile token is created there. As of 11 December 2026 it is still off on the hosted project: the widget is deployed and gates the guest button in the browser, but Supabase does not yet refuse a sign-in without a token. Switch it on with `scripts/configure-supabase.ts --captcha` once guest sign-in has been tried on the live site in a real browser.
   - Site URL `https://sourcelens-app.vercel.app`. Redirect URLs `https://sourcelens-app.vercel.app/**` and `http://localhost:3000/**`.
   - Anonymous sign-in rate limit raised from 30 to 100 an hour for the review.
   - Email provider: still on, for production smoke tests. Sign-ups are effectively closed: the default SMTP mails only the project's team members, and unconfirmed users cannot sign in. Supabase's CAPTCHA also covers sign-in and sign-up, so once it is on, a scripted email sign-in needs a Turnstile token too. Decided before submission (0.2, question 8).
@@ -295,6 +295,8 @@ Token estimates use characters ÷ 4, or characters ÷ 3.5 for Groq so the 8K TPM
 ### 3.3 Budget maths
 
 These are planning sizes. They are replaced by measured `model_usage` rows after the first evaluation run.
+
+> **As measured, 10 December 2026.** A chat question costs 0.003 to 0.006 dollars, an abstention usually under 0.001, Summary, Flashcards or Slides 0.017 to 0.027, AI Writer or Research 0.006 to 0.008, a Document Brief about 0.019. The planning figures below were about three times too high for a question, so the 1-dollar daily cap is about 250 questions, not 65 to 75. The tables below are kept as the plan; the README's "Running costs" has the measured figures.
 
 | Call | Model | In | Out (including reasoning) | Cost |
 |---|---|---|---|---|
@@ -423,7 +425,7 @@ Each slot is tried only if it passes all of these:
 - **Storage.** Table `provider_circuits` (8.8). Every instance caches rows for 15 seconds. Opening a circuit writes through at once (upsert, keeping the later `open_until`).
 - **Success.** A success closes the model circuit and resets `consecutive_failures`.
 - **No circuit** for `invalid_output`, `truncated`, `schema_rejected`, `refused`, `deadline` or `aborted`.
-- **Quality breaker.** After 3 consecutive runs in which a free writer's output kept no sentence because Layer 1 failed (bad IDs, unmatched numbers or quotes), its model circuit opens for 10 minutes as `config` with reason `quality`.
+- **Quality breaker.** After 3 consecutive runs in which a free writer's output kept no sentence because Layer 1 failed (bad IDs, unmatched numbers or quotes), its model circuit opens for 10 minutes as `config` with reason `quality`. Not wired in as built: `apps/api/src/llm/quality.ts` and its test exist, but nothing calls `reportWriterQuality`.
 - **Daily reservations.** `reserve_quota(scope, day_key, requests, tokens, max_requests, max_tokens)` runs before each free call, each embed batch, each ingest's page count and each guest's paid question.
 
 | Scope | Day key | Max requests | Max tokens |
@@ -452,7 +454,7 @@ Per-minute limits are not reserved; their 429s are classified as `wait`.
 | Sample documents | A banner: "Sample documents are public. When the paid quota is used up, questions about them may go to free AI providers that can keep or review the text. Do not type personal details here." |
 | Gemini not offered (country not on the allow-list, or unknown) | The Gemini toggle is not shown; the dialog says Google's free tier is not offered in the user's region |
 
-**Consent text.** Shared exports the text and its version. Every provider that can receive data is always named, with its current retention. The base version is `2026-12-10.groq-30d`, or `2026-12-10.groq-zdr` when `GROQ_ZDR_CONFIRMED=true`, so flipping that flag asks everyone again. The Gemini part has its own version, `GEMINI_CONSENT_VERSION = "2026-12-10.youtube"`: it was `"2026-12-10"` until its text gained the sentence about YouTube links (the YouTube import sends the video's link to Gemini's free tier for the transcript), and the bump asks everyone who allowed the earlier text again.
+**Consent text.** Shared exports the text and its version. Every provider that can receive data is always named, with its current retention. The base version is `2026-12-10.groq-30d.r2`, or `2026-12-10.groq-zdr.r2` when `GROQ_ZDR_CONFIRMED=true`, so flipping that flag asks everyone again. Until 11 December 2026 the two were `2026-12-10.groq-30d` and `2026-12-10.groq-zdr`; the `.r2` text ends "on the Account page" where the earlier one said "in Settings", a page that does not exist. The Gemini part has its own version, `GEMINI_CONSENT_VERSION = "2026-12-10.youtube.r2"`: it was `"2026-12-10"` until its text gained the sentence about YouTube links (the YouTube import sends the video's link to Gemini's free tier for the transcript), then `"2026-12-10.youtube"` until 11 December 2026, when the same words were reissued with typographic apostrophes. Each bump asks everyone who allowed the earlier text again.
 
 > **Use free AI providers when the paid quota runs out?**
 > SourceLens normally sends your question, recent turns of the conversation and the passages used to answer it, through OpenRouter, only to providers that do not train on them. Some may keep text to check for abuse; Google keeps text its safety checks flag for up to 90 days. When the paid quota is used up, SourceLens can use free providers instead:
@@ -463,10 +465,10 @@ Per-minute limits are not reserved; their 429s are classified as `wait`.
 > **[Allow these providers]** **[Not now]**
 >
 > **Also allow Google Gemini (free tier)?** *(Shown only where Gemini is offered.)*
-> Your question and the document excerpts used to answer it are sent to Google. With this permission, Google Gemini's free tier may also receive the links of YouTube videos you add, to transcribe them. Google may use what it receives to improve its products, and human reviewers may read it. Google asks that sensitive, confidential or personal information not be sent to its free tier, so do not allow this for such documents. Deleting a document in SourceLens does not delete what Google already received.
+> Your question and the document excerpts used to answer it are sent to Google. With this permission, Google Gemini’s free tier may also receive the links of YouTube videos you add, to transcribe them. Google may use what it receives to improve its products, and human reviewers may read it. Google asks that sensitive, confidential or personal information not be sent to its free tier, so do not allow this for such documents. Deleting a document in SourceLens does not delete what Google already received.
 > ☐ Allow Google Gemini (free tier).
 >
-> Every answer shows which provider wrote and checked it. You can turn these off at any time in Settings.
+> Every answer shows which provider wrote and checked it. You can turn these off at any time on the Account page.
 
 - **Stored on `profiles` (8.1):** `allow_free_fallback`, `free_fallback_consent_at`, `free_fallback_consent_version`, `age_confirmed_at`; `allow_gemini_free`, `gemini_consent_at`, `gemini_consent_version`.
 - **Turning the base toggle off** sets both toggles to false and clears the other columns. Turning Gemini off clears only its own columns.
@@ -488,7 +490,7 @@ Per-minute limits are not reserved; their 429s are classified as `wait`.
 | `@ai-sdk/groq` | 4.0.93 | `createGroq` |
 | `@langchain/langgraph`, `@langchain/core` | 1.7.7, 1.5.3 | Graph runtime only |
 | `@vercel/functions` | 3.12.2 | `getDeadline(): Date \| undefined`, `waitUntil(promise)` |
-| `approx-string-match` | 2.0.3 (to add) | Fuzzy quote matching (5.4). No installed package does bounded-error substring search. |
+| `approx-string-match` | 2.0.3 (to add). As built: not installed; `apps/api/src/evidence/fuzzy.ts` implements the same bounded-error search. | Fuzzy quote matching (5.4). No installed package does bounded-error substring search. |
 | `zod` | 4.6.7 | Output validation |
 
 Forbidden: `ai-fallback`, AI Gateway model strings, `@anthropic-ai/sdk`, `openai`, `langchain`, `@langchain/community`, `@langchain/textsplitters`, and any `@langchain/*` provider package.
@@ -748,7 +750,7 @@ await generateText({
 
 Job deadlines come from the slice (`getDeadline() − 30 s`), not from 45 s.
 
-- **Abort.** The run controller is aborted by `openSse` (`http/sse.ts`), whose `res.on("close")` fires when the client goes away while the response is still open. Never use `req.on("close")`: on Node 24 with `express.json()` it fires as soon as the body has been read (0 to 16 ms after the handler started, in local runs with Node 24.16 and Express 5.3), so it would abort every run at once, or never fire if attached after an `await`. The signal is passed to `graph.stream(input, { streamMode: "custom", signal, recursionLimit: 16 })`, then to each node's `config.signal`, then to `CallContext.signal`, then to `generateText`'s `abortSignal`. An abort is recorded with outcome `aborted`, inside `waitUntil` (2.3).
+- **Abort.** The run controller is aborted by `openSse` (`http/sse.ts`), whose `res.on("close")` fires when the client goes away while the response is still open. Never use `req.on("close")`: on Node 24 with `express.json()` it fires as soon as the body has been read (0 to 16 ms after the handler started, in local runs with Node 24.16 and Express 5.3), so it would abort every run at once, or never fire if attached after an `await`. The signal is passed to `graph.stream(input, { streamMode: "custom", signal, recursionLimit: 16 })`, then to each node's `config.signal`, then to `CallContext.signal`, then to `generateText`'s `abortSignal`. (As built: the route calls `graph.invoke(state, { configurable: { deps }, signal, recursionLimit: 25 })`, and nodes read the same signal from `deps.signal`.) An abort is recorded with outcome `aborted`, inside `waitUntil` (2.3).
 - **Timeout or abort?** When an attempt signal fires, check `ctx.signal.aborted`. If it is set, the client went away (`aborted`). If not, the attempt timed out: `unavailable` if it had its full role cap, `deadline` if the run deadline had clipped it. A clipped timeout opens no circuit, so one slow run cannot close a model for everyone.
 
 ### 4.5 Usage, cost and budget enforcement
@@ -875,7 +877,7 @@ Per sentence, in order. A failure drops the sentence and counts toward `removed`
 3. **Quote.** If `quote` is non-empty and `canon(quote)` is 15 to 300 characters with at least 3 words, search in this order. Any other quote is ignored, and the sentence cites the whole first unit (`matchKind: "unit"`). The scope is each cited unit, then the span from the first to the last cited unit of the same chunk.
    1. Exact: `indexOf` on canonical text. `matchKind: "exact"`.
    2. Ellipsis: if the quote contains `...`, split it into parts. Ignore parts under 10 characters. Every part must match exactly, in order, with gaps of at most 200 canonical characters. The span runs from the first part to the last; `matchKind: "exact"`.
-   3. Fuzzy: `approx-string-match` `search(text, pattern, maxErr)` with `maxErr = min(20, floor(0.10 × length))`. Take the match with the fewest errors. Accept it only if the number tokens of the matched text and of the quote are equal as multisets (number lock). `matchKind: "fuzzy"`.
+   3. Fuzzy: `approx-string-match` `search(text, pattern, maxErr)` with `maxErr = min(20, floor(0.10 × length))`. Take the match with the fewest errors. Accept it only if the number tokens of the matched text and of the quote are equal as multisets (number lock). `matchKind: "fuzzy"`. (As built: the search is our own code in `apps/api/src/evidence/fuzzy.ts`; the package was not installed, 4.1.)
    4. No match: drop the quote, keep the sentence, and cite the whole first unit (`matchKind: "unit"`).
 
    Matched canonical offsets map back to `content` offsets through the canon maps. The quote shown to the user is always `content.slice(start, end)` from the database (invariant 7).
@@ -981,7 +983,7 @@ Each chunk's `layout` has one entry per line: `{ s, e, p, x, y, w, h }`, with ch
 ### 5.9 When a weak fallback model fails
 
 - **Invalid JSON, schema mismatch or truncation:** the next slot (4.4). The same model is never retried with looser checks.
-- **Valid JSON that fails Layer 1 or Layer 2:** decided normally (5.6), so it ends in abstention. It counts toward the quality breaker (3.6).
+- **Valid JSON that fails Layer 1 or Layer 2:** decided normally (5.6), so it ends in abstention. It counts toward the quality breaker (3.6). (As built: the quality breaker of 3.6 is not wired in.)
 - **Free runs keep every check, and Layer 1 is stricter.** Layers 1 to 3 still run; a free writer's sentence needs a matched quote (5.4); there is no second round; the judge stays independent.
 - **No independent judge:** `not_verified`. Verification is never weakened to produce an answer (invariant 10).
 
@@ -1103,7 +1105,7 @@ These replace guide 7.6 and the starting values in `packages/shared/src/limits.t
 - **Brief scheduling.** After `publish`:
   - If `paidMode() === "full"` and `consume_usage(owner, 'briefs', 1, limit)` succeeds, enqueue `brief` (idempotency `brief:{versionId}`, heavy lane).
   - Otherwise write `document_briefs.status = 'skipped'` with `content = { reason: 'budget' | 'quota' }`.
-  - Samples are cloned with their brief and never scheduled.
+  - Samples are cloned with their brief and never scheduled. As built: samples are copied into each workspace and indexed like uploads (`POST /samples`); the SQL `clone_sample` was cut, and samples get no Document Brief.
 - **Brief job.**
   1. Sample at most 30 passages (≈10,000 tokens): the first chunk of each top-level heading, then evenly spaced chunks.
   2. Run the brief writer (5.2), Layer 1 and the paid judge chain.
@@ -1395,6 +1397,7 @@ language sql security definer set search_path = public as $$
   returning at;
 $$;
 
+-- As built: clone_sample was cut. POST /samples copies each sample's file and indexes it like an upload.
 -- clone_sample(p_owner_id uuid, p_sample_document_id uuid) returns uuid
 --   Copies one sample document owned by SAMPLES_OWNER_ID into p_owner_id with is_sample = true:
 --   the document, its active version (same object_path under samples/, status 'ready'), pages,
@@ -1456,7 +1459,7 @@ The existing contract is `packages/shared/src/routes.ts`. Changes:
 | `POST /ask` | Before the stream opens, the guard consumes the paid allowance (8.10) and can return JSON errors: 429 `rate_limited` or `quota_exceeded`, 409 `fallback_consent_required`, 503 `budget_reached`, 503 `provider_unavailable`. The 409 and 503 `budget_reached` bodies carry `pausedReason`; `Retry-After` (until 00:00 UTC) is sent only for `daily_cap` and `user_quota` (3.7). Asking with `app_config.asking_enabled = false` returns 503 `provider_unavailable`. During the stream, failures arrive as `error` events. |
 | `GET /settings`, `PATCH /settings` | Consent (9.3, 3.7). `PATCH` with `allowFreeFallback: true` returns 400 unless `ageConfirmed` is true and `consentVersion` equals the base version the server would render now. `allowGeminiFree: true` returns 400 unless base consent is current, Gemini is offered in the caller's country and `geminiConsentVersion` equals `GEMINI_CONSENT_VERSION`. |
 | `GET /usage` | Adds paid questions, free answers, pages ingested and briefs (9.3). `budget.state` comes from `getBudgetState()`, with `pausedReason`. |
-| `POST /samples` | Calls `clone_sample` for each built-in sample (idempotent). It is in the cut list. |
+| `POST /samples` | Calls `clone_sample` for each built-in sample (idempotent). It is in the cut list. As built: `clone_sample` was cut; the route copies each sample's file into the workspace and indexes it like an upload. |
 | `POST /documents/:id/brief` (new, cuttable) | Re-enqueues a `skipped` or `failed` brief if paid mode is `full`; otherwise 503 `budget_reached`. |
 | `POST /internal/jobs/run` (new) | Bearer `JOB_RUNNER_SECRET`. 202 or 204 (7.2). |
 | `GET /internal/cron/tick` (new) | Bearer `CRON_SECRET` (Vercel cron sends it automatically when `CRON_SECRET` is set). Runs `touch_heartbeat()`, kicks the runner, calls `refresh()` on the budget, and prunes `model_usage` (over 30 days and no `document_ids`, 8.7), `provider_quota` (over 3 days) and closed circuits (over 7 days). Returns `{ ok: true }`. |
@@ -1485,7 +1488,7 @@ These are unchanged from the guide: 400, 401, 404 (not yours), 409 (busy, or `fa
 | `Usage` | Add `paidQuestionsUsed`, `paidQuestionsLimit`, `freeAnswersUsed`, `freeAnswersLimit`, `pagesIngestedToday`, `pagesPerDayLimit`, `briefsUsed`, `briefsLimit`. `budget` gains `pausedReason` (nullable). |
 | `Settings` | Add `consentVersion: string \| null`, `consentAt: iso datetime \| null`, `currentConsentVersion: string` (read-only: the base version the server renders now), `allowGeminiFree: boolean`, `geminiConsentAt: iso datetime \| null`, `geminiAvailable: boolean` (read-only). |
 | `UpdateSettingsRequest` | `{ allowFreeFallback: boolean, consentVersion?: string, ageConfirmed?: boolean, allowGeminiFree?: boolean, geminiConsentVersion?: string }` |
-| `limits.ts` | `PLAN_LIMITS` as in 7.4 (`maxFileBytes` 50,000,000 / 20,000,000; `maxDocuments` 10 / 3; `questionsPerDay` 30 / 15; add `pagesPerDay` 1,000 / 300, `paidQuestionsPerDay` 10 / 3, `freeAnswersPerDay` 10 / 5, `briefsPerDay` 5 / 1). Add `MAX_MODEL_CALLS = 8`, the consent texts and versions of 3.7 (`"2026-12-10.groq-30d"`, `"2026-12-10.groq-zdr"`, `GEMINI_CONSENT_VERSION = "2026-12-10.youtube"`, formerly `"2026-12-10"`) and `EMBEDDING_MODEL_ID = "workers-ai:@cf/baai/bge-small-en-v1.5:cls"`. `ANSWER_DEADLINE_MS` stays 45,000. |
+| `limits.ts` | `PLAN_LIMITS` as in 7.4 (`maxFileBytes` 50,000,000 / 20,000,000; `maxDocuments` 10 / 3; `questionsPerDay` 30 / 15; add `pagesPerDay` 1,000 / 300, `paidQuestionsPerDay` 10 / 3, `freeAnswersPerDay` 10 / 5, `briefsPerDay` 5 / 1). Add `MAX_MODEL_CALLS = 8`, the consent texts and versions of 3.7 (`"2026-12-10.groq-30d.r2"`, `"2026-12-10.groq-zdr.r2"`, `GEMINI_CONSENT_VERSION = "2026-12-10.youtube.r2"`; until 11 December 2026 the same strings without `.r2`, and the Gemini one was first `"2026-12-10"`) and `EMBEDDING_MODEL_ID = "workers-ai:@cf/baai/bge-small-en-v1.5:cls"`. `ANSWER_DEADLINE_MS` stays 45,000. |
 
 ## 10. Abuse and budget controls
 
@@ -1563,7 +1566,7 @@ jobs:
 
 ### 11.3 Deploys and migrations
 
-- A push to `main` builds both projects; `ignoreCommand` skips a project only when its own folder, `packages/` and the root package files are unchanged since its last successful deployment (2.3).
+- A push to `main` builds both projects; `ignoreCommand` skips a project only when its own folder, `packages/` and the root package files are unchanged since its last successful deployment (2.3). As built: the production branch is `build`, not `main`.
 - Migrations run only from a developer machine (`npm run db:push`), before deploying code that needs them. Section 8 is `20261210000000_v31_deltas.sql`; each later change is a new file, and the applied init migration is never edited (2.4).
 - Review uses production deployments only. Previews have no Turnstile hostname and no matching `WEB_ORIGIN`.
 
@@ -1647,7 +1650,7 @@ Put every value into the files or dashboards named. Never paste a key into chat.
    4. After the API's first production deploy (step 9), run in the SQL editor `select vault.create_secret('https://sourcelens-api.vercel.app/internal/jobs/run', 'job_runner_url');` and `select vault.create_secret('<your JOB_RUNNER_SECRET>', 'job_runner_secret');`.
    5. Auth, Providers: Google (step 3), anonymous sign-ins and manual linking (the guest-to-Google upgrade; 0.1 item 12) are on. The email provider is on too, for production smoke tests (2.4; 0.2, question 8).
    6. Auth, Rate Limits: anonymous sign-ins at 100 an hour.
-   7. Auth, Bot and Abuse Protection (dashboard path `/auth/protection`): right after the Phase 1b sign-in page is deployed (section 16), enable CAPTCHA protection, choose Turnstile and paste the Turnstile secret key. Until then CAPTCHA stays off, so the deployed gates can create guest sessions.
+   7. Auth, Bot and Abuse Protection (dashboard path `/auth/protection`): right after the Phase 1b sign-in page is deployed (section 16), enable CAPTCHA protection, choose Turnstile and paste the Turnstile secret key. Until then CAPTCHA stays off, so the deployed gates can create guest sessions. As of 11 December 2026 this step has not been done: CAPTCHA is still off (2.4).
    8. Auth, URL Configuration: Site URL `https://sourcelens-app.vercel.app`; redirect URLs `https://sourcelens-app.vercel.app/**` and `http://localhost:3000/**`.
 3. **Google Cloud (sign-in).** Configured on 10 December for `sourcelens-app.vercel.app`; check that the consent screen is published to production.
    1. Set the OAuth consent screen to External, with scopes `openid`, `email` and `profile`. Publish it to production so reviewers can sign in (basic scopes need no verification).
@@ -1746,12 +1749,14 @@ Put every value into the files or dashboards named. Never paste a key into chat.
 
 ## 16. 24-hour build plan
 
+> **Kept as the plan that was followed (note of 11 December 2026).** What was built is in the README and `docs/ARCHITECTURE.md`.
+
 Hours count from the start of implementation. A phase may start only when the gates it depends on are green.
 
 | Phase | Hours | Owner | Work | Gate |
 |---|---|---|---|---|
 | 0. Foundations | 0 to 2.5 | A, with the user; B from hour 0 | A: accounts (section 13); shared contract deltas (9.3); the section 8 migration as one new file, `20261210000000_v31_deltas.sql`, with the job function bodies and a `clone_sample` stub; every known dependency installed in one go (guide 14.4, 4.1, `approx-string-match`); entry rename (2.3); both `vercel.json` files; frozen stubs (below); skeleton deploy with a one-page PDF parse behind `JOB_RUNNER_SECRET`, from a commit that carries a `Co-Authored-By` trailer. B: the day-1 scripts. | `/health` 200 on the API domain; the one-page parse works there; web loads; `db push` clean; 0.1 items 1 to 4, 9, 10 and 13 answered; contracts and stubs frozen. |
-| 1. Platform | 2.5 to 6 | A | Auth (jose and JWKS), request-scoped client, repositories, document and upload routes, file URL, settings and usage, Postgres rate limits, internal routes, `/ready`, keepalive workflow. | Two-account isolation tests pass for every route touched; `npm run check` passes. |
+| 1. Platform | 2.5 to 6 | A | Auth (jose and JWKS; as built: supabase-js `getClaims`, which checks asymmetric tokens against the cached JWKS, and `jose` is installed but not imported), request-scoped client, repositories, document and upload routes, file URL, settings and usage, Postgres rate limits, internal routes, `/ready`, keepalive workflow. | Two-account isolation tests pass for every route touched; `npm run check` passes. |
 | 1b. Web sign-in | 2.5 to 6 | D | Sign-in page, Google button, guest sign-in with the Turnstile widget, `/auth/callback`, `proxy.ts`, and a fetch helper that sends the bearer token. Then the user switches Supabase CAPTCHA on (13, step 2.7). Until then CAPTCHA stays off, so the deployed gates of Phases 1 to 3 can create guest sessions. | Guest and Google sign-in work on production with CAPTCHA on; 0.1 items 8 and 12 answered. |
 | 2. Ingestion | 2.5 to 9 | B | Runner and slices, job RPCs, extract, chunk, embed (Workers AI client), publish, pump. | Three fixtures (10-page text, 120-page with tables, 500-page) reach `ready` on the deployed API; the coverage report is right, including the injection fixture's `instructionPages`; the crash-retry test passes; 0.1 item 5 answered. |
 | 3. Model layer and answers | 3 to 13 | C | Slots, classifier, circuits, quotas, budget guard; units, `canon`, quote matching, numeric guard, rectangles; judge; decide; LangGraph graph; `/ask` SSE. | A unit test per node and per classifier row; a 10-question mini golden set answered with citations on the paid chain; forced key-limit and forced-quota tests take the right path (consent prompt, free chain, `not_verified`); 0.1 item 11 answered. |
@@ -1879,3 +1884,4 @@ Review of 10 December 2026: 55 issues from three reviewers, checked against `res
 | L4 | Lead decision | Hosted Auth settings recorded (2.4; 13, step 2). CAPTCHA stays off until Phase 1b. The email provider is 0.2 question 8. |
 | L5 | Lead decision | Key A: $5 a month on a balance of about $11, with more than $10 bought, so `:free` gets 1,000 a day. Key B is on another account, so `or-free` is off. Updated 0.1 item 14, 0.2, D20, 3.3, 3.6, 10, 11.2, 12, 13 and 15. |
 | L6 | Lead decision | 0.1 item 6 keeps the check and notes pg_cron 1.6.4. |
+| L7 | As-built notes, 11 December 2026 | One-sentence notes mark where the build or the measurements differ from this record; the original text is kept. They are in "In one screen" (hosting, money), D12, 2.4 and 13 step 2.7 (CAPTCHA still off), 3.3 (measured costs), 3.6 and 5.9 (quality breaker not wired in), 4.1 and 5.4 (`approx-string-match` not installed), 4.4 (`graph.invoke`, limit 25), 7.5, 8.11 and 9.1 (`clone_sample` cut), 11.3 (production branch `build`) and 16. Section 3.7 and the `limits.ts` row of 9.3 quote the consent versions and texts as they are in `packages/shared/src/limits.ts` on that date (`.r2`). What was built is described in `docs/ARCHITECTURE.md`. |
